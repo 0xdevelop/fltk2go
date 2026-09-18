@@ -68,6 +68,16 @@ func (rt *JSRuntime) RunGC() {
 	C.JS_RunGC(rt.ptr)
 }
 
+// MemoryUsedBytes 返回 JS 堆当前占用的字节数。
+// 用来判断绑定层有没有漏引用：反复建对象再回收后，这个值应当回到原位。
+func (rt *JSRuntime) MemoryUsedBytes() int64 {
+	rt.assertThread()
+
+	var usage C.JSMemoryUsage
+	C.JS_ComputeMemoryUsage(rt.ptr, &usage)
+	return int64(usage.memory_used_size)
+}
+
 // ExecutePendingJobs 清空微任务队列，返回执行的任务数。
 // Promise 的后续回调靠它推进，宿主必须在每次回到事件循环前调用。
 func (rt *JSRuntime) ExecutePendingJobs() (int, error) {
