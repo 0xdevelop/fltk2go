@@ -1,0 +1,24 @@
+{
+  "module": "github.com/0xdevelop/fltk2go",
+  "library": "quickjs-ng",
+  "source_repo": "https://github.com/quickjs-ng/quickjs.git",
+  "source_version": "v0.16.2",
+  "source_digest": "",
+  "target": {
+    "goos": "darwin",
+    "out_arch": "universal"
+  },
+  "build": {
+    "toolchain": "cmake+clang",
+    "date": "2026-09-18T02:52:34Z",
+    "git_rev": "1ab8676f4b6d6d669baeb5f21790fb9734636a20"
+  },
+  "artifacts": {
+    "libs": [
+      "libqjs.a"
+    ],
+    "headers": [
+      "include/quickjs.h"
+    ]
+  }
+}

@@ -1,350 +1,196 @@
 # fltk2go
 
-![Go Version](https://img.shields.io/badge/Go-1.18+-00ADD8?style=flat&logo=go)
-![FLTK](https://img.shields.io/badge/FLTK-1.4-blue)
+![Go Version](https://img.shields.io/badge/Go-1.25+-00ADD8?style=flat&logo=go)
+![FLTK](https://img.shields.io/badge/FLTK-1.4.5-blue)
 
-**fltk2go** 是一个将 C++ FLTK 框架桥接到 Go 的现代 GUI 库，提供了类似 iOS/Mac Cocoa Framework (UIKit) 的高级声明式与命令式 API。
-它不仅提供了原生跨平台的高性能，还带来了 `addSubview` 和基于闭包(Block)回调的现代开发体验。
+用 Go 写跨平台原生 GUI 的 SDK。底层用 CGo 绑定 C++ FLTK，上层提供类 iOS UIKit 的 API：`addSubview` 加块回调。
 
-*  Use FLTK like the Cocoa Framework for iOS/Mac.
-*  中文：像iOS/Mac的Cocoa Framework一样用FLTK
+产物是单个原生可执行文件，不带浏览器引擎，无运行时依赖。
+
+* Use FLTK like the Cocoa Framework for iOS/Mac.
 * [FLTK Resource Doc](https://www.fltk.org/doc-1.4/index.html)
 
 ---
 
-## 📖 实用文档入口
-
-README 保持快速概览；更完整的运行、自动化、Agent、Playwright 集成说明放在 `docs/`：
-
-- [整体运行说明 / Running Guide](docs/RUNNING.md) — 环境、运行 examples、测试、构建、常见问题。
-- [Claude / Codex Automation Guide](docs/AUTOMATION_AGENT_GUIDE.md) — 通过 MCP/HTTP automation bridge 做语义化 GUI 调试。
-- [Playwright Quick Integration](docs/PLAYWRIGHT_INTEGRATION.md) — 用 Playwright test runner 快速接入 FLTK2Go native GUI 自动化。
-- [API Documentation](docs/API_DOCUMENTATION.md) — API 参考文档。
-
----
-
-## 🏗 三层架构设计 (Architecture)
-
-fltk2go 采用了清晰的三层架构设计，既保证了底层 C++ API 的高效执行，又为 Go 开发者提供了极其友好的高层封装：
+## 架构
 
 ```text
-fltk2go/
-├─ uikit/              # ⭐ 应用层：高级 UI 框架 (类 iOS Cocoa UIKit)
-│  ├─ window/          # 窗口组件
-│  ├─ button/          # 按钮组件
-│  ├─ splitview/       # [新] 分割视图组件
-│  ├─ loginview/       # [新] 登录视图组件
-│  └─ navigationbar/   # [新] 导航栏组件
-├─ runtime/            # ⚙️ 核心层：运行时核心
-│  ├─ handle/          # unsafe.Pointer 生命周期管理
-│  ├─ callback/        # Go ↔ C 回调表与事件分发
-│  ├─ loop/            # UI loop / 渲染循环
-│  └─ thread/          # 主线程约束安全保证
-├─ fltk_bridge/        # 🌉 底层：C ABI / Cgo
-└─ lib/                # C/C++ FLTK 静态链接库
+┌────────────────────────────────────────────────────────────┐
+│  编写层（两种写法，共用同一套语义，互不分叉）               │
+│                                                             │
+│    纯 Go（已交付）              TypeScript（开发中）         │
+│    直接调 uikit                 bun 打包 → 字节码 → 内嵌     │
+└──────────┬──────────────────────────────┬──────────────────┘
+           │                              │
+           │                     ┌────────▼────────┐
+           │                     │  js_host        │  解释器宿主
+           │                     │  js_uikit       │  绑定面
+           │                     └────────┬────────┘
+           │                              │  绑定面由 uikit_catalog
+           │                              │  单一事实源生成，不手抄
+┌──────────▼──────────────────────────────▼──────────────────┐
+│  uikit          控件语义层：窗口、控件、布局、事件           │
+├─────────────────────────────────────────────────────────────┤
+│  fltk_bridge    C ABI 与 cgo，回调按 id 表分发               │
+├─────────────────────────────────────────────────────────────┤
+│  FLTK 1.4.5     静态链接。macOS 走 Quartz，Windows 走 GDI+， │
+│                 Linux 走 Xlib                                │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-- **底层 (fltk_bridge)**: 封装 C++ FLTK API 为纯 C ABI，并通过 cgo 暴露给 Go。
-- **核心层 (runtime)**: 负责 Go ↔ C 之间的指针转换、生命周期控制、事件分发机制与主线程亲和性管理。
-- **应用层 (uikit)**: 提供类似 Cocoa 风格的面向对象 API 组件，极大地简化了 UI 构建与事件绑定的复杂性。
+图中的 `js_host`、`js_uikit` 是待实现的运行时层，目前尚无对应包。
+
+**分层规矩**
+
+- 渲染、布局、动画、逐帧计算全部在原生侧。脚本只在用户操作发生时被叫醒，不参与每一帧。
+- `*_bridge` 包只做 cgo 与 C 类型转换，里面不出现任何脚本值。
+- 两种写法共用同一套 uikit 语义，不允许长出第二套控件行为。
+
+**实测基线**（macOS arm64，一个标签加一个按钮的最小应用）
+
+| 项 | fltk2go | 同机同口径的 Electron |
+|---|---|---|
+| 分发体积 | 8.4 MB | 288 MB |
+| 启动到窗口可显示 | 112～142 ms | 295～304 ms |
+| 物理内存 | 26 MB | 78～110 MB |
+| 进程数 | 1 | 5 |
 
 ---
 
-## 🚀 快速上手 (Quick Start)
+## 目录
 
-### 安装
+| 目录 | 职责 |
+|---|---|
+| `uikit/` | 控件语义层，按控件分子包 |
+| `fltk_bridge/` | C ABI 与 cgo 绑定 |
+| `foundation/` | `Rect` 等基础值类型 |
+| `libs/` | 各平台预编译静态库与产物清单 |
+| `fltk_build/` | 构建 FLTK 静态库 |
+| `libs_build/` | 构建 FLTK 之外的原生库 |
+| `examples/` | 示例，每个都能独立运行 |
+| `docs/` | 运行、自动化、API 文档 |
+
+---
+
+## 快速上手
 
 ```shell
 go get github.com/0xdevelop/fltk2go@latest
 ```
 
-UIKit-style controls are available from the root `uikit` package as a facade, while existing subpackage imports remain supported.
-
 ```go
 package main
 
 import (
 	"runtime"
+	"strconv"
 
 	"github.com/0xdevelop/fltk2go"
 	"github.com/0xdevelop/fltk2go/foundation"
-	"github.com/0xdevelop/fltk2go/uikit"
-)
-
-func main() {
-	runtime.LockOSThread()
-
-	win := uikit.NewUIWindow(420, 220, "UIKit Controls")
-	root := win.RootView()
-
-	slider := uikit.NewUISlider(&foundation.Rect{X: 24, Y: 40, Width: 360, Height: 28})
-	slider.SetMinimumValue(0)
-	slider.SetMaximumValue(100)
-	slider.SetValue(50)
-	root.AddSubview(slider)
-
-	progress := uikit.NewUIProgressView(&foundation.Rect{X: 24, Y: 84, Width: 360, Height: 22})
-	progress.SetMinimumValue(0)
-	progress.SetMaximumValue(100)
-	progress.SetProgress(50)
-	root.AddSubview(progress)
-
-	slider.OnValueChanged(func(value float64) {
-		progress.SetProgress(value)
-	})
-
-	win.Show()
-	fltk2go.Run()
-}
-```
-
-Current UIKit facade wrappers include `UILabel`, `UIButton`, `Input`, `UITextField`,
-`UITableView`, `UITreeView`, `UITabView`, `UIMenuBar`, `UIContextMenu`, `UIGroup`,
-`UISlider`, `UIProgressView`, `UISwitch`, `UIScrollView`, `UISplitView`,
-`UIStackView`, and `UITextView`, plus root facade dialog helpers
-`uikit.Message`, `uikit.Alert`, and `uikit.Choice`.
-
-### Examples 调试结构
-
-`examples` 采用“可 import 示例包 + 同目录独立入口”的结构，方便 IDE 断点调试：
-
-- `examples/<name>/<name>.go`: 示例业务包，暴露 `BuildView(parent *view.UIView)`，主 launcher 和独立入口都会调用这里。
-- `examples/<name>/main.go`: 带 `//go:build ignore` 的标准 `package main` 调试入口，可在 IDE 中直接运行或断点调试，不参与示例包编译。
-- `examples/main.go`: 示例总入口，左侧选择示例，右侧内嵌预览，也可以启动对应独立入口。
-
-```shell
-cd examples
-go run .
-go run ./counter/main.go
-go run ./slider_progress/main.go
-```
-
-### Debug automation / MCP JSON-RPC HTTP
-
-fltk2go now includes an opt-in debug automation layer for native FLTK/UIKit apps. It is designed for agents and test runners that need stable control inspection/actions without fragile screen-coordinate clicking.
-
-Debug-only behavior:
-
-- The HTTP/MCP server starts only when `FLTK2GO_AUTOMATION_DEBUG=1` is set.
-- Building with `-tags release` compiles a disabled stub, so release binaries cannot expose the debug server.
-- Automation actions are dispatched onto the FLTK event loop via `Fl::awake()` and call Go handlers directly where possible instead of moving the physical mouse.
-- Bind to `127.0.0.1` unless you are inside a trusted CI network. The debug server has no authentication and can trigger application actions.
-- `Config.DirectActions` is only for unit tests without an FLTK event loop; real debug apps should leave it false.
-
-```go
-import "github.com/0xdevelop/fltk2go/uikit/automation"
-
-if automation.Enabled() {
-	srv, err := automation.StartDebugServer(automation.Config{Addr: "127.0.0.1:8765"})
-	if err != nil {
-		panic(err)
-	}
-	defer srv.Close()
-}
-```
-
-Add stable IDs to controls through their `UIView`:
-
-```go
-startButton.View().
-	SetAutomationID("app.start").
-	SetAutomationName("Start mapping").
-	SetAutomationRole("button")
-```
-
-Use globally unique, stable IDs such as `screen.section.control`. Do not use localized button text, random values, or unstable row indexes as IDs. `UIButton` automatically exposes role/name and click actions after `OnTouchUpInside`; `Input` automatically exposes role/name and text get/set handlers.
-`UILabel`, `UISlider`, and `UIProgressView` expose their current state through the snapshot `value` field so agents can assert UI changes without parsing pixels.
-
-Run a debug build:
-
-```shell
-FLTK2GO_AUTOMATION_DEBUG=1 go run .
-```
-
-HTTP endpoints:
-
-- `GET /debug/automation/snapshot` returns registered controls with id, role, name, label, text, bounds, visible/enabled state, and custom properties.
-- `POST /debug/automation/click` with `{"id":"app.start"}` invokes the debug click action.
-- `POST /debug/automation/set_text` with `{"id":"app.input","text":"hello"}` updates text-capable controls.
-- `POST /mcp` exposes MCP-style JSON-RPC-over-HTTP tools: `fltk_snapshot`, `fltk_click`, `fltk_set_text`, and `fltk_wait`. It is a simple POST endpoint, not a full SSE streaming transport.
-
-Agent workflow for Hermes/Codex/Claude Code:
-
-```shell
-# inspect current UI tree; nodes include actions like ["click"] or ["set_text"]
-curl -s http://127.0.0.1:8765/debug/automation/snapshot
-
-# fill a field and click a semantic button
-curl -s -X POST http://127.0.0.1:8765/debug/automation/set_text \
-  -H 'Content-Type: application/json' \
-  -d '{"id":"login.username","text":"yerikokay"}'
-curl -s -X POST http://127.0.0.1:8765/debug/automation/click \
-  -H 'Content-Type: application/json' \
-  -d '{"id":"login.submit"}'
-```
-
-MCP-style JSON-RPC examples:
-
-```shell
-curl -s http://127.0.0.1:8765/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"agent","version":"dev"}}}'
-
-curl -s http://127.0.0.1:8765/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"fltk_snapshot","arguments":{}}}'
-
-curl -s http://127.0.0.1:8765/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"fltk_click","arguments":{"id":"app.start"}}}'
-```
-
-Tool results include both `structuredContent` for agents and `content[0].text` containing the same JSON for simple clients. `fltk_wait` currently waits for automation ID registration only; follow actions with another `fltk_snapshot` to verify visual/application state.
-
-The aggregate `examples/` launcher is automation-enabled when started with the same environment. It defaults to the Counter example and lets agents switch previews through the launcher list node:
-
-```shell
-cd examples
-FLTK2GO_AUTOMATION_DEBUG=1 FLTK2GO_AUTOMATION_ADDR=127.0.0.1:8765 go run .
-
-# Switch the right-hand preview to Input.
-curl -s -X POST http://127.0.0.1:8765/debug/automation/set_text \
-  -H 'Content-Type: application/json' \
-  -d '{"id":"examples.launcher.list","text":"Input"}'
-
-# Fill fields, click Update preview, then assert input.preview.value.
-curl -s -X POST http://127.0.0.1:8765/debug/automation/set_text \
-  -H 'Content-Type: application/json' \
-  -d '{"id":"input.text","text":"hello"}'
-curl -s -X POST http://127.0.0.1:8765/debug/automation/click \
-  -H 'Content-Type: application/json' \
-  -d '{"id":"input.update_preview"}'
-```
-
-Current launcher coverage includes stable IDs and state assertions for Counter, Input, and Slider & Progress. For example, `slider.max` updates `slider.volume.progress.value` and `slider.brightness.progress.value` to `100`.
-
-For Claude Code / Codex integration patterns, prompts, MCP JSON-RPC examples, covered automation IDs, and troubleshooting, see [`docs/AUTOMATION_AGENT_GUIDE.md`](docs/AUTOMATION_AGENT_GUIDE.md).
-
-### UIKit 代码片段示范
-
-通过 `uikit` 快速创建一个现代化的窗口和组件：
-
-```go
-package main
-
-import (
-	"fmt"
-	"runtime"
-
-	"github.com/0xdevelop/fltk2go"
-	"github.com/0xdevelop/fltk2go/foundation"
-	"github.com/0xdevelop/fltk2go/uikit/loginview"
+	"github.com/0xdevelop/fltk2go/uikit/button"
+	"github.com/0xdevelop/fltk2go/uikit/label"
 	"github.com/0xdevelop/fltk2go/uikit/window"
 )
 
 func main() {
-	// ⚠️ 必须锁定主线程，防止 GUI goroutine 被调度到其他 OS 线程导致图形上下文异常
+	// 必需：绑定主线程。GUI 调用被调度到别的 OS 线程会崩。
 	runtime.LockOSThread()
 
-	// 1. 创建窗口
-	win := window.NewUIWindow(400, 300, "UIKit 快速上手")
+	win := window.NewUIWindow(600, 400, "Counter")
 	root := win.RootView()
 
-	// 2. 创建高级组件 (LoginView)
-	lv := loginview.NewLoginView(&foundation.Rect{X: 0, Y: 0, Width: 400, Height: 300})
-	
-	// 3. 闭包事件绑定
-	lv.OnLoginClick(func(username, password string) {
-		fmt.Printf("登录点击! 账号: %s, 密码: %s\n", username, password)
+	title := label.NewUILabel(&foundation.Rect{X: 20, Y: 20, Width: 560, Height: 40}, "Clicked 0 count")
+	btn := button.NewUIButton(&foundation.Rect{X: 20, Y: 80, Width: 160, Height: 44}, "点我 +1")
+
+	count := 0
+	btn.OnTouchUpInside(func() {
+		count++
+		title.SetText("Clicked " + strconv.Itoa(count) + " count")
 	})
 
-	// 4. 添加到视图树
-	root.AddSubview(lv)
+	root.AddSubview(title)
+	root.AddSubview(btn)
 
-	// 5. 显示并启动事件循环
 	win.Show()
 	fltk2go.Run()
 }
 ```
 
----
-
-## 📦 支持的组件库 (Components)
-
-`fltk2go/uikit` 提供了一系列丰富的现代 UI 控件：
-
-- **基础视图**: `UIView`, `UIWindow`
-- **控制组件**: `UIButton`, `UILabel`, `UITextField`, `UICheckbox`, `UISwitch`, `UISlider`, `UIStepper`
-- **数据视图**: `UITableView`, `UITreeView`, `UIImageView`, `UITextView`
-- **布局视图**: `UIScrollView`, `UITabView`, `UILayout`
-- **菜单导航**: `UIMenuBar`, `UIAlert`, `UIDropdown`
-- **🆕 新增高级组件**:
-  - **`UISplitView` (SplitView)**: 支持拖拽调整大小的分割视图组件，适合构建复杂多面板 IDE 类布局。
-  - **`UILoginView` (LoginView)**: 开箱即用的登录面板组件，内置账号密码输入和登录交互封装。
-  - **`UINavigationBar` (NavigationBar)**: 类 iOS 导航栏组件，支持左侧/右侧按钮、标题和导航堆栈概念。
+控件从 `uikit/<控件>` 子包引入，也可以从 `uikit` 门面包统一引入。
 
 ---
 
-## 📚 API 速查表 (API Cheat Sheet)
-
-### 核心生命周期
-| API | 描述 |
-| --- | --- |
-| `runtime.LockOSThread()` | **必需**。绑定主线程，防止 GUI 崩溃。 |
-| `fltk2go.Run()` | 启动并阻塞执行 FLTK 主事件循环。 |
-| `fltk2go.App(func)` | 封装了主线程锁定与初始化的快捷入口函数。 |
-
-### UIKit 视图操作
-| API | 描述 |
-| --- | --- |
-| `view.AddSubview(child)` | 将子视图添加到父视图中。 |
-| `view.RemoveFromSuperview()` | 从父视图中移除当前视图。 |
-| `view.SetFrame(rect)` | 重新设置视图的坐标和尺寸。 |
-
-### 常用事件绑定
-| API | 描述 |
-| --- | --- |
-| `button.OnTouchUpInside(func)` | 按钮点击事件回调。 |
-| `textfield.OnTextChanged(func)` | 文本输入框内容变更回调。 |
-| `slider.OnValueChanged(func)` | 滑块数值变化回调。 |
-| `tableview.OnCellClick(func)` | 表格行点击回调。 |
-| `loginview.OnLoginClick(func)` | 登录面板点击回调，直接获取账密。 |
-
----
-
-## 🛠 构建 FLTK 依赖 (Build)
-
-如果需要重新编译底层的 C++ FLTK 依赖库：
+## 运行示例
 
 ```shell
-go run fltk_build/fltk_build.go fltk_build/manifest.go
+cd examples
+go run .                      # 聚合入口：左侧选择示例，右侧预览
+go run ./counter/main.go      # 单个示例，可在 IDE 里断点调试
 ```
 
-## ⚠️ 注意事项 (Warning)
+---
 
-**防止 GUI goroutine 被调度到其他 OS 线程**
+## 构建原生库
 
-对于 Win32 / OpenGL / GDI+ / macOS Cocoa 等具有线程亲和性的系统，GUI API 必须在主线程执行。
+```shell
+./build_fltk.sh               # FLTK 静态库
+./build_libs.sh quickjs-ng    # FLTK 之外的原生库
+```
+
+产物落在 `libs/<库名>/<系统>/<架构>/`，每份带一个清单文件，记录上游版本与构建信息。
+
+---
+
+## TypeScript 写法（开发中）
+
+目标是让前端开发者用前端思维在 fltk2go 上快速做界面和效果：整个 TS 项目拷进来，经桥接层驱动 FLTK C++ 出原生效果，逐帧计算仍在原生侧。
+
+**依赖管理与打包只支持 bun**，不支持 npm、yarn、pnpm，也不需要 Node.js 运行时。
+
+边界先讲清楚：能用的是任意结构的 TS 项目和纯逻辑的包；用不了的是依赖浏览器 API 的代码（`document`、DOM、React/Vue 的渲染部分），因为二进制里没有浏览器。
+
+当前已合入的实验能力：
+
+- `ts_view` → `uikit_declaration` → `uikit_generator`：构建期把窗口、label/button 声明生成 Go UIKit 调用，事件指向 Go handler 方法；已有 bun 端到端测试，尚无面向应用的 CLI。
+- `uikit_catalog`：描述 12 种控件，校验其与现有 UIKit API 的一致性，并提供未来运行时绑定用的 TypeScript 类型声明；目前还未接入 `ts_view` 生成链。
+- `quickjs_bridge`：QuickJS-ng 求值、字节码、宿主回调与句柄对象模型。当前仅附带 macOS amd64/arm64 universal 静态库，默认在 macOS 启用；Linux/Windows 默认不编译该实验包，需要先执行 `./build_libs.sh quickjs-ng` 构建本机依赖，再用 `-tags fltk2go_quickjs` 启用。
+
+完整 TS 应用打包与运行宿主仍在开发中；目前应使用上面的 Go 入口运行应用。Linux/Windows 的 QuickJS 链路尚未完成运行验证。
+
+---
+
+## 调试自动化
+
+给 agent 和测试用的语义化控件通道，不靠屏幕坐标点击。只在设置 `FLTK2GO_AUTOMATION_DEBUG=1` 时启动；用 `-tags release` 构建会编进一个禁用桩，发布版无法暴露该服务。
+
+```shell
+FLTK2GO_AUTOMATION_DEBUG=1 go run .
+curl -s http://127.0.0.1:8765/debug/automation/snapshot
+```
+
+给控件加稳定 ID：
 
 ```go
-func main() {
-    // 将当前 goroutine 绑定到当前操作系统线程。
-    // 防止 goroutine 被调度到其他 OS 线程，导致 GUI / 图形上下文失效或异常。
-    runtime.LockOSThread()
-    // ... 其他代码
-}
+startButton.View().
+	SetAutomationID("app.start").
+	SetAutomationName("Start mapping")
 ```
 
-## 🐧 依赖项 (Linux Depends)
+接口清单、MCP 用法、agent 工作流见 [`docs/AUTOMATION_AGENT_GUIDE.md`](docs/AUTOMATION_AGENT_GUIDE.md)。
 
-在 Linux 环境下编译需要安装以下开发库：
+---
 
-```shell
-apt update
-apt install -y \
-  build-essential cmake pkg-config \
-  libx11-dev libxext-dev libxinerama-dev libxcursor-dev libxrender-dev libxfixes-dev \
-  libxft-dev \
-  libgl1-mesa-dev libglu1-mesa-dev \
-  mesa-common-dev
-```
+## 文档
+
+- [运行说明](docs/RUNNING.md) — 环境、运行、测试、常见问题
+- [Agent 自动化指南](docs/AUTOMATION_AGENT_GUIDE.md)
+- [Playwright 接入](docs/PLAYWRIGHT_INTEGRATION.md)
+- [API 文档](docs/API_DOCUMENTATION.md)
+
+---
+
+## 许可
+
+fltk2go 以 BSD-3 发布，见 [LICENSE](LICENSE)。
+
+底层 FLTK 采用 LGPL 加静态链接豁免：静态链接不构成衍生作品，不要求公开应用源码。若修改 FLTK 本身，改动须按 LGPL 提供。本仓库对 FLTK 的唯一改动是 `fltk_build/fltk-1.4.patch`，已随仓库公开。使用本库的程序需声明用到了 FLTK。
