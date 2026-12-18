@@ -59,3 +59,34 @@ func TestUIViewTooltipNilSafety(t *testing.T) {
 	nilView.SetTooltip("ignored")
 	(&UIView{}).SetTooltip("ignored")
 }
+
+// 先把 view 改绑到新 widget，再销毁旧 widget。
+// 旧 widget 的删除回调不得拆掉新绑定、父容器和事件回调。
+func TestUIViewRebindSurvivesDeletionOfPreviousWidget(t *testing.T) {
+	host := fltk_bridge.NewGroup(0, 0, 200, 100)
+	host.End()
+	defer host.Destroy()
+
+	oldRaw := fltk_bridge.NewButton(0, 0, 80, 30, "old")
+	newRaw := fltk_bridge.NewButton(90, 0, 80, 30, "new")
+	defer newRaw.Destroy()
+
+	v := &UIView{}
+	v.BindRaw(oldRaw)
+	v.BindHost(host)
+	v.On(fltk_bridge.PUSH, func(fltk_bridge.Event) bool { return true })
+
+	v.BindRaw(newRaw)
+	oldRaw.Destroy()
+	fltk_bridge.Check()
+
+	if v.Raw() != newRaw {
+		t.Fatal("deleting the previous widget cleared the current binding")
+	}
+	if v.Superview() != host {
+		t.Fatal("deleting the previous widget cleared the current host")
+	}
+	if got := len(v.eventHandlers); got != 1 {
+		t.Fatalf("deleting the previous widget cleared event handlers: %d", got)
+	}
+}

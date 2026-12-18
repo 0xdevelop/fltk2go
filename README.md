@@ -141,21 +141,19 @@ go run ./counter/main.go      # 单个示例，可在 IDE 里断点调试
 
 ---
 
-## TypeScript 写法（开发中）
+## TypeScript 支持边界
 
-目标是让前端开发者用前端思维在 fltk2go 上快速做界面和效果：整个 TS 项目拷进来，经桥接层驱动 FLTK C++ 出原生效果，逐帧计算仍在原生侧。
+TypeScript 目前是三块各自独立的实验，没有接成一条能跑应用的链路。运行应用用上面的 Go 入口。
 
-**依赖管理与打包只支持 bun**，不支持 npm、yarn、pnpm，也不需要 Node.js 运行时。
+运行时走解释器，还是构建期把声明翻译成 Go，两条都没有最终拍板。在拍板之前，三块保持现状，不合并，也不互相接线。
 
-边界先讲清楚：能用的是任意结构的 TS 项目和纯逻辑的包；用不了的是依赖浏览器 API 的代码（`document`、DOM、React/Vue 的渲染部分），因为二进制里没有浏览器。
+| 层 | 今天能做 | 今天不能做 |
+|---|---|---|
+| 生成器 `ts_view` → `uikit_declaration` → `uikit_generator` | 构建期把一个窗口的 `label`、`button` 声明翻译成普通的 uikit 调用。事件写成 Go 方法名，缺方法在 Go 编译期失败 | 没有面向应用的 CLI。不接受 `label`、`button` 以外的控件 |
+| 控件目录 `uikit_catalog` | 描述 12 个控件：`label`、`button`、`textField`、`checkbox`、`toggle`、`slider`、`progress`、`dropdown`、`textView`、`group`、`scrollView`、`stackView`。一致性测试核对构造函数、setter、事件方法是否还在 | 没有被生成链或运行时引用。描述了不等于能生成，也不等于能在脚本里用 |
+| QuickJS 桥 `quickjs_bridge` | 在 macOS 上求值、编译字节码、注册宿主函数、建句柄类和句柄对象。句柄槽里存的是整数编号，不是指针 | `js_host`、`js_uikit` 这两个包不存在。Linux、Windows 默认不编译，需先 `./build_libs.sh quickjs-ng`，再用 `-tags fltk2go_quickjs` 打开，且这两端还没有跑通 |
 
-当前已合入的实验能力：
-
-- `ts_view` → `uikit_declaration` → `uikit_generator`：构建期把窗口、label/button 声明生成 Go UIKit 调用，事件指向 Go handler 方法；已有 bun 端到端测试，尚无面向应用的 CLI。
-- `uikit_catalog`：描述 12 种控件，校验其与现有 UIKit API 的一致性，并提供未来运行时绑定用的 TypeScript 类型声明；目前还未接入 `ts_view` 生成链。
-- `quickjs_bridge`：QuickJS-ng 求值、字节码、宿主回调与句柄对象模型。当前仅附带 macOS amd64/arm64 universal 静态库，默认在 macOS 启用；Linux/Windows 默认不编译该实验包，需要先执行 `./build_libs.sh quickjs-ng` 构建本机依赖，再用 `-tags fltk2go_quickjs` 启用。
-
-完整 TS 应用打包与运行宿主仍在开发中；目前应使用上面的 Go 入口运行应用。Linux/Windows 的 QuickJS 链路尚未完成运行验证。
+依赖管理与打包只支持 bun，不支持 npm、yarn、pnpm，也不需要 Node.js 运行时。依赖浏览器 API 的代码（`document`、DOM、React/Vue 的渲染部分）不能用，二进制里没有浏览器。渲染、布局、动画、逐帧计算留在原生侧。
 
 ---
 
