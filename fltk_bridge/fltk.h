@@ -30,6 +30,8 @@ extern "C" {
   extern int go_fltk_awake(uintptr_t id);
   extern int go_fltk_wait();
   extern int go_fltk_wait_timed(double t);
+  extern int go_fltk_program_should_quit();
+  extern void go_fltk_set_program_should_quit(int quit);
   extern int go_fltk_check();
 
   extern void go_fltk_add_timeout(double t, uintptr_t id);

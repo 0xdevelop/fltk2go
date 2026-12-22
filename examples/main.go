@@ -24,6 +24,7 @@ import (
 	example_tableview "examples/tableview"
 	example_tableview_demo "examples/tableview_demo"
 	example_tabs "examples/tabs"
+	example_tray "examples/tray"
 )
 
 const (
@@ -197,6 +198,21 @@ var examples = []example{
 </ul>`,
 		dir:       "./loginview",
 		buildFunc: example_loginview.BuildView,
+	},
+	{
+		title: "System Tray",
+		html: `<h2>System Tray</h2>
+<p>系统托盘示例。预览区只显示说明，完整行为请单独运行。</p>
+<b>演示要点：</b>
+<ul>
+<li>tray.NewUISystemTray 创建托盘图标</li>
+<li>SetMenu 使用 menubar.MenuItem</li>
+<li>关闭窗口后进程留在托盘</li>
+<li>托盘点击或菜单恢复窗口</li>
+<li>退出后移除图标</li>
+</ul>`,
+		dir:       "./tray",
+		buildFunc: example_tray.BuildView,
 	},
 }
 

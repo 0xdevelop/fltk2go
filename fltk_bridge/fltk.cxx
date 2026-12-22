@@ -117,6 +117,12 @@ int go_fltk_awake(uintptr_t id) {
 int go_fltk_wait() {
   return Fl::wait();
 }
+int go_fltk_program_should_quit() {
+  return Fl::program_should_quit();
+}
+void go_fltk_set_program_should_quit(int quit) {
+  Fl::program_should_quit(quit);
+}
 int go_fltk_wait_timed(double t) {
   return Fl::wait(t);
 }

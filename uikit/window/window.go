@@ -79,6 +79,15 @@ func (w *UIWindow) Show() {
 	w.raw.Show()
 }
 
+// Hide conceals the window without destroying it. Show brings the same window back.
+// Close, not Hide, ends the window lifecycle.
+func (w *UIWindow) Hide() {
+	if w == nil || w.raw == nil || w.closed {
+		return
+	}
+	w.raw.Hide()
+}
+
 func (w *UIWindow) SetResizable(resizable bool) {
 	if w == nil || w.raw == nil {
 		return

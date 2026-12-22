@@ -167,6 +167,18 @@ func AwakeNullMessage() {
 	C.go_fltk_awake_null_message()
 }
 
+func ProgramShouldQuit() bool {
+	return C.go_fltk_program_should_quit() != 0
+}
+
+func SetProgramShouldQuit(quit bool) {
+	if quit {
+		C.go_fltk_set_program_should_quit(1)
+		return
+	}
+	C.go_fltk_set_program_should_quit(0)
+}
+
 func Wait(duration ...float64) {
 	if len(duration) == 1 {
 		C.go_fltk_wait_timed(C.double(duration[0]))

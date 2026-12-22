@@ -2,6 +2,7 @@ package uikit
 
 import (
 	"github.com/0xdevelop/fltk2go/foundation"
+	"github.com/0xdevelop/fltk2go/uikit/appevent"
 	"github.com/0xdevelop/fltk2go/uikit/button"
 	"github.com/0xdevelop/fltk2go/uikit/dialog"
 	"github.com/0xdevelop/fltk2go/uikit/group"
@@ -19,6 +20,7 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/terminalview"
 	"github.com/0xdevelop/fltk2go/uikit/textfield"
 	"github.com/0xdevelop/fltk2go/uikit/textview"
+	"github.com/0xdevelop/fltk2go/uikit/tray"
 	"github.com/0xdevelop/fltk2go/uikit/treeview"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 	"github.com/0xdevelop/fltk2go/uikit/window"
@@ -45,6 +47,7 @@ type TreeDataSource = treeview.TreeDataSource
 type UIMenuBar = menubar.UIMenuBar
 type UIContextMenu = menubar.UIContextMenu
 type MenuItem = menubar.MenuItem
+type UISystemTray = tray.UISystemTray
 type TabContextMenuState = tabview.TabContextMenuState
 type TabMoveRequest = tabview.TabMoveRequest
 type TabListItem = tabview.TabListItem
@@ -161,6 +164,14 @@ func NewUIMenuBar(r *foundation.Rect) *UIMenuBar {
 func NewUIContextMenu(r *foundation.Rect) *UIContextMenu {
 	return menubar.NewUIContextMenu(r)
 }
+
+func NewUISystemTray(iconPNG []byte) (*UISystemTray, error) {
+	return tray.NewUISystemTray(iconPNG)
+}
+
+func OnAppReopen(handler func()) { appevent.OnReopen(handler) }
+
+func OnAppQuit(handler func()) { appevent.OnQuit(handler) }
 
 func NewUITextField(x, y, width, height int, placeholder string) *UITextField {
 	return textfield.NewUITextField(x, y, width, height, placeholder)
