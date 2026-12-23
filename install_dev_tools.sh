@@ -71,8 +71,12 @@ function install_dev_tools_darwin() {
 }
 
 function install_dev_tools_linux() {
-
-    echo "windows develop tools installed"
+    sudo apt-get update
+    sudo apt-get install -y build-essential zip \
+      libgl1-mesa-dev libglu1-mesa-dev \
+      libx11-dev libxext-dev libxinerama-dev libxfixes-dev \
+      libxcursor-dev libxft-dev libxrender-dev libfontconfig1-dev
+    echo "linux develop tools installed"
 }
 
 function run_install() {

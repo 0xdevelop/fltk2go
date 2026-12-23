@@ -194,6 +194,19 @@ function toBuild() {
       rm -rf ./main.syso
 
       package_windows_files "amd64"
+    elif [[ "$OS_TYPE" == "Linux" ]]; then
+      arch=$(uname -m)
+      if [[ "$arch" != "x86_64" ]]; then
+        echo "[err] Linux example build currently links libs/fltk/linux/amd64, got $arch"
+        exit 1
+      fi
+
+      mkdir -p ${build_path}/${RUN_MODE}/linux/amd64
+
+      CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "${ld_flag_master}" -o ${build_path}/${RUN_MODE}/linux/amd64/${product_name} main.go
+      chmod a+x ${build_path}/${RUN_MODE}/linux/amd64/${product_name}
+
+      package_linux_files "amd64"
     fi
 }
 
@@ -301,6 +314,36 @@ function package_windows_files() {
     cd ../../../../
 
     echo "[package] Windows package created: ${UPLOAD_TMP_DIR}/${pkg_name}"
+}
+
+
+function package_linux_files() {
+    local arch="$1"
+
+    if [[ "$OS_TYPE" != "Linux" ]]; then
+        return
+    fi
+
+    set -e
+
+    cd "${build_path}/${RUN_MODE}/linux/${arch}"
+
+    mv "${product_name}" "${product_name}.bin"
+    mkdir -p "${product_name}"
+    mv "${product_name}.bin" "./${product_name}/${product_name}"
+
+    pkg_name="${product_name}_${RUN_MODE}_${CURRENT_VERSION}_linux_${arch}.zip"
+    pkg_path="./${pkg_name}"
+
+    echo "[package] Packaging Linux files: ${pkg_name}"
+    zip -r "${pkg_path}" "./${product_name}" >/dev/null
+
+    mkdir -p "../../../${UPLOAD_TMP_DIR}"
+    mv "${pkg_path}" "../../../${UPLOAD_TMP_DIR}"
+
+    cd ../../../../
+
+    echo "[package] Linux package created: ${UPLOAD_TMP_DIR}/${pkg_name}"
 }
 
 
