@@ -123,14 +123,14 @@ jobs:
 
       - name: Upload examples binaries Linux and windows
         id: upload_file_to_release_normal
-        uses: george012/upload_github_release_assets_action@latest
+        uses: 0xdevelop/actions_upload_file_to_release_assets@latest
         with:
           path: ./examples/build/upload_tmp_dir/*.zip
 
       - name: Upload examples binaries For Mac
         id: upload_file_to_release_mac
         if: runner.os == 'MacOS'
-        uses: george012/upload_github_release_assets_action@latest
+        uses: 0xdevelop/actions_upload_file_to_release_assets@latest
         with:
           path: ./examples/build/upload_tmp_dir/*.dmg
 
