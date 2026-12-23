@@ -46,7 +46,7 @@ function install_windows_msys2() {
     "$MSYS_ROOT/usr/bin/bash.exe" -lc "pacman -Syu --noconfirm || true"
     "$MSYS_ROOT/usr/bin/bash.exe" -lc "pacman -Syu --noconfirm"
     "$MSYS_ROOT/usr/bin/bash.exe" -lc \
-      "pacman -S --noconfirm base-devel mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake"
+      "pacman -S --noconfirm base-devel mingw-w64-x86_64-toolchain mingw-w64-x86_64-make mingw-w64-x86_64-cmake"
 
     MSYS_ROOT_WIN=$(cygpath -w "$MSYS_ROOT")
     powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "\
