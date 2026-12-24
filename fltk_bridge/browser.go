@@ -116,11 +116,19 @@ func (b *Browser) Remove(line int) error {
 	if line < 1 || line > b.Size() {
 		return ErrInvalidLine
 	}
-	delete(b.icons, line)
-
-	// TODO: got the id from C++ is expensive, need a better way to delete go reference
 	id := uintptr(C.go_fltk_Browser_data((*C.Fl_Browser)(b.ptr()), C.int(line)))
 	b.dataMap.unregister(id)
+
+	// The lines below move up, and their icons with them.
+	icons := make(map[int]Image, len(b.icons))
+	for at, icon := range b.icons {
+		if at < line {
+			icons[at] = icon
+		} else if at > line {
+			icons[at-1] = icon
+		}
+	}
+	b.icons = icons
 
 	C.go_fltk_Browser_remove((*C.Fl_Browser)(b.ptr()), C.int(line))
 	return nil
