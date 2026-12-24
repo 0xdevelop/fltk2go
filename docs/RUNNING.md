@@ -4,7 +4,9 @@ This document is a practical runbook for building, running, debugging, and valid
 
 ## Requirements
 
-- Go 1.18+.
+- Go 1.26.10+, matching the `go` directive in `go.mod`.
+- A C/C++ toolchain for cgo: Xcode Command Line Tools on macOS, MSYS2 mingw64 on Windows, GCC with the X11 and OpenGL development packages on Linux. `./install_dev_tools.sh` installs the Windows and Linux dependencies.
+- A platform with bundled static libraries: macOS arm64/amd64, Linux amd64, or Windows amd64.
 - A working desktop/display environment for native FLTK windows.
 - The repository's bundled FLTK bridge sources and generated static libraries.
 
@@ -76,7 +78,6 @@ The automation bridge is opt-in and debug-only:
 cd examples
 FLTK2GO_AUTOMATION_DEBUG=1 \
 FLTK2GO_AUTOMATION_ADDR=127.0.0.1:8765 \
-GOCACHE=../tmp/go-cache \
 go run .
 ```
 
@@ -97,12 +98,14 @@ Use this for semantic automation with Claude Code, Codex, Playwright, or CI scri
 Recommended verification from the repository root:
 
 ```shell
-GOCACHE=./tmp/go-cache go test ./...
-(cd examples && GOCACHE=../tmp/go-cache go test ./...)
-(cd examples && GOCACHE=../tmp/go-cache go build ./...)
+go test ./...
+(cd examples && go test ./...)
+(cd examples && go build ./...)
 go vet ./...
 git diff --check
 ```
+
+`examples/` is a separate Go module. After changing the root `go.mod`, run `go mod tidy` in `examples/` as well, otherwise its build fails with `updates to go.mod needed`.
 
 Debug automation release guard:
 
@@ -121,7 +124,8 @@ go test -race ./uikit/view ./uikit/automation
 If you need to rebuild the underlying C++ FLTK dependency artifacts:
 
 ```shell
-go run fltk_build/fltk_build.go fltk_build/manifest.go
+./build_fltk.sh               # FLTK static libraries
+./build_libs.sh quickjs-ng    # native libraries other than FLTK
 ```
 
 Only do this when updating bridge/dependency internals. Most application and UIKit work does not require rebuilding FLTK itself.
@@ -130,10 +134,10 @@ Only do this when updating bridge/dependency internals. Most application and UIK
 
 1. Add or update UIKit components under `uikit/`.
 2. Add a focused example under `examples/<name>/`.
-3. Register the example in `examples/main.go` when it should appear in the aggregate launcher.
+3. Register the example in `examples/main.go`. Every example must be reachable from the aggregate launcher.
 4. Add stable automation IDs for controls that agents or tests should operate.
 5. Run package tests and examples build.
-6. Keep generated caches and temporary artifacts under project `tmp/`.
+6. Keep temporary artifacts under project `tmp/`. Leave `GOCACHE` at its default; Go rejects relative cache paths.
 
 ## Troubleshooting
 
@@ -155,7 +159,7 @@ Only do this when updating bridge/dependency internals. Most application and UIK
 Choose a different loopback port:
 
 ```shell
-FLTK2GO_AUTOMATION_ADDR=127.0.0.1:9876 go run .
+FLTK2GO_AUTOMATION_DEBUG=1 FLTK2GO_AUTOMATION_ADDR=127.0.0.1:9876 go run .
 ```
 
 ### Release binary has no automation server

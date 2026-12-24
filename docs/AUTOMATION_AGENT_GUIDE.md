@@ -55,14 +55,13 @@ From the repository root:
 cd examples
 FLTK2GO_AUTOMATION_DEBUG=1 \
 FLTK2GO_AUTOMATION_ADDR=127.0.0.1:8765 \
-GOCACHE=../tmp/go-cache \
 go run .
 ```
 
 Use a different port when running multiple debug sessions:
 
 ```shell
-FLTK2GO_AUTOMATION_ADDR=127.0.0.1:9876 go run .
+FLTK2GO_AUTOMATION_DEBUG=1 FLTK2GO_AUTOMATION_ADDR=127.0.0.1:9876 go run .
 ```
 
 Keep the server bound to `127.0.0.1` unless you are inside a trusted CI network. The bridge has no authentication and can trigger application actions.
@@ -343,7 +342,7 @@ The node exists but does not expose the requested action. Check the node's `acti
 Use another loopback port:
 
 ```shell
-FLTK2GO_AUTOMATION_ADDR=127.0.0.1:9877 go run .
+FLTK2GO_AUTOMATION_DEBUG=1 FLTK2GO_AUTOMATION_ADDR=127.0.0.1:9877 go run .
 ```
 
 ### Release builds
