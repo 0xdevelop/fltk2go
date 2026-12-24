@@ -1,8 +1,16 @@
 package fltk_bridge
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/0xdevelop/fltk2go/internal/guitest"
+)
 
 func TestMenuClearReleasesItemCallbacks(t *testing.T) {
+	guitest.Run(t, testMenuClearReleasesItemCallbacks)
+}
+
+func testMenuClearReleasesItemCallbacks(t *testing.T) {
 	menu := NewMenuButton(0, 0, 0, 0)
 	t.Cleanup(menu.Destroy)
 	menu.Add("Copy", func() {})

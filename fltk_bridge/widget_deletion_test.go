@@ -3,6 +3,8 @@ package fltk_bridge
 import (
 	"errors"
 	"testing"
+
+	"github.com/0xdevelop/fltk2go/internal/guitest"
 )
 
 func testWidgetDestroyed(name string, w Widget, t *testing.T) {
@@ -42,6 +44,10 @@ func testGlobalMapsEmpty(t *testing.T) {
 }
 
 func TestPanicWhenAccessingDeletedWidget(t *testing.T) {
+	guitest.Run(t, testPanicWhenAccessingDeletedWidget)
+}
+
+func testPanicWhenAccessingDeletedWidget(t *testing.T) {
 	win := NewWindow(400, 400)
 	b := NewButton(2, 2, 50, 50, "foo")
 	b.SetResizeHandler(func() {})
@@ -73,6 +79,10 @@ func TestPanicWhenAccessingDeletedWidget(t *testing.T) {
 }
 
 func TestPanicWhenAccessingChildOfDeletedWidget(t *testing.T) {
+	guitest.Run(t, testPanicWhenAccessingChildOfDeletedWidget)
+}
+
+func testPanicWhenAccessingChildOfDeletedWidget(t *testing.T) {
 	win := NewWindow(400, 400)
 	g := NewGroup(1, 1, 398, 398)
 	g.SetResizeHandler(func() {})
@@ -109,6 +119,10 @@ func TestPanicWhenAccessingChildOfDeletedWidget(t *testing.T) {
 }
 
 func TestPanicWhenAccessingChildOfWidgetDeletedViaParent(t *testing.T) {
+	guitest.Run(t, testPanicWhenAccessingChildOfWidgetDeletedViaParent)
+}
+
+func testPanicWhenAccessingChildOfWidgetDeletedViaParent(t *testing.T) {
 	win := NewWindow(400, 400)
 	g := NewGroup(1, 1, 398, 398)
 	g.SetResizeHandler(func() {})
@@ -147,7 +161,9 @@ func TestPanicWhenAccessingChildOfWidgetDeletedViaParent(t *testing.T) {
 }
 
 // TableRow uses custom cleanup procedure
-func TestDestroyingTableRow(t *testing.T) {
+func TestDestroyingTableRow(t *testing.T) { guitest.Run(t, testDestroyingTableRow) }
+
+func testDestroyingTableRow(t *testing.T) {
 	win := NewWindow(400, 400)
 	tb := NewTableRow(20, 20, 50, 50)
 	tb.SetResizeHandler(func() {})
@@ -180,7 +196,9 @@ func TestDestroyingTableRow(t *testing.T) {
 }
 
 // MenuBar uses custom cleanup procedure and may have to clear many callbacks
-func TestDestroyingMenu(t *testing.T) {
+func TestDestroyingMenu(t *testing.T) { guitest.Run(t, testDestroyingMenu) }
+
+func testDestroyingMenu(t *testing.T) {
 	win := NewWindow(400, 400)
 	mb := NewMenuBar(20, 20, 50, 50)
 	mb.SetResizeHandler(func() {})
@@ -214,7 +232,9 @@ func TestDestroyingMenu(t *testing.T) {
 }
 
 // InputChoice have child widgets which may have assigned its own callbacks
-func TestDestroyingInputChoice(t *testing.T) {
+func TestDestroyingInputChoice(t *testing.T) { guitest.Run(t, testDestroyingInputChoice) }
+
+func testDestroyingInputChoice(t *testing.T) {
 	win := NewWindow(400, 400)
 	c := NewInputChoice(20, 20, 50, 50)
 	c.SetResizeHandler(func() {})

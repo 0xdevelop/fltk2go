@@ -1,17 +1,17 @@
 package fltk2go
 
 import (
-	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
+	"github.com/0xdevelop/fltk2go/internal/guitest"
 )
 
-func TestRunUntilQuit(t *testing.T) {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
+func TestRunUntilQuit(t *testing.T) { guitest.Run(t, testRunUntilQuit) }
+
+func testRunUntilQuit(t *testing.T) {
 	if !Lock() {
 		t.Fatal("FLTK lock failed")
 	}

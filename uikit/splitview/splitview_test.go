@@ -6,6 +6,7 @@ import (
 
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/foundation"
+	"github.com/0xdevelop/fltk2go/internal/guitest"
 	"github.com/0xdevelop/fltk2go/uikit/group"
 	"github.com/0xdevelop/fltk2go/uikit/input"
 	"github.com/0xdevelop/fltk2go/uikit/label"
@@ -13,6 +14,10 @@ import (
 )
 
 func TestSplitViewOwnsAndReflowsPaneContent(t *testing.T) {
+	guitest.Run(t, testSplitViewOwnsAndReflowsPaneContent)
+}
+
+func testSplitViewOwnsAndReflowsPaneContent(t *testing.T) {
 	sv := New(10, 20, 900, 500, Horizontal)
 	left := label.NewUILabel(&foundation.Rect{}, "left")
 	right := label.NewUILabel(&foundation.Rect{}, "right")
@@ -39,6 +44,10 @@ func TestSplitViewOwnsAndReflowsPaneContent(t *testing.T) {
 }
 
 func TestVerticalSplitViewReflowsTopAndBottomContent(t *testing.T) {
+	guitest.Run(t, testVerticalSplitViewReflowsTopAndBottomContent)
+}
+
+func testVerticalSplitViewReflowsTopAndBottomContent(t *testing.T) {
 	sv := New(10, 20, 400, 600, Vertical)
 	top := label.NewUILabel(&foundation.Rect{}, "top")
 	bottom := label.NewUILabel(&foundation.Rect{}, "bottom")
@@ -56,6 +65,10 @@ func TestVerticalSplitViewReflowsTopAndBottomContent(t *testing.T) {
 }
 
 func TestSplitViewResizesPaneContentExactlyOnce(t *testing.T) {
+	guitest.Run(t, testSplitViewResizesPaneContentExactlyOnce)
+}
+
+func testSplitViewResizesPaneContentExactlyOnce(t *testing.T) {
 	sv := New(0, 0, 800, 500, Horizontal)
 	left := group.NewUIGroup(&foundation.Rect{})
 	right := group.NewUIGroup(&foundation.Rect{})
@@ -81,6 +94,10 @@ func TestSplitViewResizesPaneContentExactlyOnce(t *testing.T) {
 }
 
 func TestSplitViewResizableCanBeDisabled(t *testing.T) {
+	guitest.Run(t, testSplitViewResizableCanBeDisabled)
+}
+
+func testSplitViewResizableCanBeDisabled(t *testing.T) {
 	sv := New(0, 0, 800, 500, Horizontal)
 	if !sv.Resizable() {
 		t.Fatal("new split view should be resizable")
@@ -99,6 +116,10 @@ func TestSplitViewResizableCanBeDisabled(t *testing.T) {
 }
 
 func TestDisablingDuringDragCommitsOneChange(t *testing.T) {
+	guitest.Run(t, testDisablingDuringDragCommitsOneChange)
+}
+
+func testDisablingDuringDragCommitsOneChange(t *testing.T) {
 	sv := New(0, 0, 800, 500, Horizontal)
 	start := sv.Geometry()
 	var changes []PositionChange
@@ -121,6 +142,10 @@ func TestDisablingDuringDragCommitsOneChange(t *testing.T) {
 }
 
 func TestDraggingKeepsResizeStateWhenPointerLeaves(t *testing.T) {
+	guitest.Run(t, testDraggingKeepsResizeStateWhenPointerLeaves)
+}
+
+func testDraggingKeepsResizeStateWhenPointerLeaves(t *testing.T) {
 	sv := New(0, 0, 800, 500, Horizontal)
 	sv.isDragging = true
 	sv.isHovering = true
@@ -133,6 +158,10 @@ func TestDraggingKeepsResizeStateWhenPointerLeaves(t *testing.T) {
 }
 
 func TestSplitViewCallbacksDescribeProgrammaticAndResizeChanges(t *testing.T) {
+	guitest.Run(t, testSplitViewCallbacksDescribeProgrammaticAndResizeChanges)
+}
+
+func testSplitViewCallbacksDescribeProgrammaticAndResizeChanges(t *testing.T) {
 	sv := New(0, 0, 1000, 500, Horizontal)
 	sv.SetMinimumSizes(100, 100)
 	var changes []PositionChange
@@ -152,6 +181,10 @@ func TestSplitViewCallbacksDescribeProgrammaticAndResizeChanges(t *testing.T) {
 }
 
 func TestSplitViewDragCallbackFiresOnReleaseAndPreservesRatio(t *testing.T) {
+	guitest.Run(t, testSplitViewDragCallbackFiresOnReleaseAndPreservesRatio)
+}
+
+func testSplitViewDragCallbackFiresOnReleaseAndPreservesRatio(t *testing.T) {
 	sv := New(0, 0, 1000, 500, Horizontal)
 	sv.SetMinimumSizes(100, 100)
 	start := sv.Geometry()
@@ -176,6 +209,10 @@ func TestSplitViewDragCallbackFiresOnReleaseAndPreservesRatio(t *testing.T) {
 }
 
 func TestSplitViewReparentsContentAndMaintainsAutomationTree(t *testing.T) {
+	guitest.Run(t, testSplitViewReparentsContentAndMaintainsAutomationTree)
+}
+
+func testSplitViewReparentsContentAndMaintainsAutomationTree(t *testing.T) {
 	sv := New(0, 0, 800, 500, Horizontal).SetAutomationID("workspace.tree")
 	content := label.NewUILabel(&foundation.Rect{}, "content")
 	content.View().SetAutomationID("workspace.content")
@@ -212,6 +249,10 @@ func TestSplitViewReparentsContentAndMaintainsAutomationTree(t *testing.T) {
 }
 
 func TestSplitViewCrossContainerReparentReleasesOldOwner(t *testing.T) {
+	guitest.Run(t, testSplitViewCrossContainerReparentReleasesOldOwner)
+}
+
+func testSplitViewCrossContainerReparentReleasesOldOwner(t *testing.T) {
 	first := New(0, 0, 800, 500, Horizontal).SetAutomationID("first.split")
 	second := New(100, 80, 900, 600, Horizontal).SetAutomationID("second.split")
 	content := label.NewUILabel(&foundation.Rect{}, "shared")
@@ -240,6 +281,10 @@ func TestSplitViewCrossContainerReparentReleasesOldOwner(t *testing.T) {
 }
 
 func TestExternalRemoveFromSuperviewReleasesSplitViewOwnership(t *testing.T) {
+	guitest.Run(t, testExternalRemoveFromSuperviewReleasesSplitViewOwnership)
+}
+
+func testExternalRemoveFromSuperviewReleasesSplitViewOwnership(t *testing.T) {
 	sv := New(0, 0, 800, 500, Horizontal)
 	content := label.NewUILabel(&foundation.Rect{}, "external removal")
 	sv.SetLeftView(content)
@@ -259,6 +304,10 @@ func TestExternalRemoveFromSuperviewReleasesSplitViewOwnership(t *testing.T) {
 }
 
 func TestDestroyedPaneContentIsRemovedFromOwnershipAndAutomation(t *testing.T) {
+	guitest.Run(t, testDestroyedPaneContentIsRemovedFromOwnershipAndAutomation)
+}
+
+func testDestroyedPaneContentIsRemovedFromOwnershipAndAutomation(t *testing.T) {
 	sv := New(0, 0, 800, 500, Horizontal).SetAutomationID("content.delete.split")
 	content := input.New(0, 0, 100, 30, "value")
 	content.View().SetAutomationID("content.delete.input")
@@ -280,6 +329,10 @@ func TestDestroyedPaneContentIsRemovedFromOwnershipAndAutomation(t *testing.T) {
 }
 
 func TestSplitViewAutomationUnregistersOnNativeDestruction(t *testing.T) {
+	guitest.Run(t, testSplitViewAutomationUnregistersOnNativeDestruction)
+}
+
+func testSplitViewAutomationUnregistersOnNativeDestruction(t *testing.T) {
 	sv := New(0, 0, 800, 500, Horizontal).SetAutomationID("destroyed.split")
 	sv.raw.Destroy()
 	fltk_bridge.Check()
@@ -292,6 +345,10 @@ func TestSplitViewAutomationUnregistersOnNativeDestruction(t *testing.T) {
 }
 
 func TestSplitViewAutomationDescribesDividerAndPanes(t *testing.T) {
+	guitest.Run(t, testSplitViewAutomationDescribesDividerAndPanes)
+}
+
+func testSplitViewAutomationDescribesDividerAndPanes(t *testing.T) {
 	sv := New(0, 0, 800, 500, Horizontal).SetAutomationID("workspace.split")
 	defer sv.SetAutomationID("")
 	sv.SetMinimumSizes(220, 300)

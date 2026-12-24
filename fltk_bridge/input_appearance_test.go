@@ -1,8 +1,16 @@
 package fltk_bridge
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/0xdevelop/fltk2go/internal/guitest"
+)
 
 func TestInputTextAndCaretAppearanceRoundTrip(t *testing.T) {
+	guitest.Run(t, testInputTextAndCaretAppearanceRoundTrip)
+}
+
+func testInputTextAndCaretAppearanceRoundTrip(t *testing.T) {
 	in := NewInput(0, 0, 180, 34)
 	in.SetTextFont(COURIER)
 	in.SetTextSize(17)

@@ -2,6 +2,7 @@ package layout
 
 import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
+	"github.com/0xdevelop/fltk2go/internal/guitest"
 	"testing"
 )
 
@@ -18,7 +19,9 @@ func TestRectIntersects(t *testing.T) {
 	}
 }
 
-func TestContainerNodeMeasureLayout(t *testing.T) {
+func TestContainerNodeMeasureLayout(t *testing.T) { guitest.Run(t, testContainerNodeMeasureLayout) }
+
+func testContainerNodeMeasureLayout(t *testing.T) {
 	c := NewContainerNode()
 	c.Padding = 10
 	c.Spacing = 5

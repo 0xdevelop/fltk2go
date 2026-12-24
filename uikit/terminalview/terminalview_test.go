@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
+	"github.com/0xdevelop/fltk2go/internal/guitest"
 )
 
 func TestTerminalStreamFilterStripsShellMetadataAndPreservesDisplayCSI(t *testing.T) {
@@ -37,6 +38,10 @@ func TestTerminalStreamFilterHandlesSplitEscapeTerminators(t *testing.T) {
 }
 
 func TestTerminalTitleObserversReceiveBoundedOSCZeroAndTwoAcrossChunks(t *testing.T) {
+	guitest.Run(t, testTerminalTitleObserversReceiveBoundedOSCZeroAndTwoAcrossChunks)
+}
+
+func testTerminalTitleObserversReceiveBoundedOSCZeroAndTwoAcrossChunks(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	var titles []string
 	stop := terminal.ObserveTitleChanged(func(title string) { titles = append(titles, title) })
@@ -58,6 +63,10 @@ func TestTerminalTitleObserversReceiveBoundedOSCZeroAndTwoAcrossChunks(t *testin
 }
 
 func TestTerminalTitleObserverRejectsControlsInvalidUTF8AndBoundsLongTitles(t *testing.T) {
+	guitest.Run(t, testTerminalTitleObserverRejectsControlsInvalidUTF8AndBoundsLongTitles)
+}
+
+func testTerminalTitleObserverRejectsControlsInvalidUTF8AndBoundsLongTitles(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	var titles []string
 	terminal.ObserveTitleChanged(func(title string) { titles = append(titles, title) })
@@ -74,6 +83,10 @@ func TestTerminalTitleObserverRejectsControlsInvalidUTF8AndBoundsLongTitles(t *t
 }
 
 func TestTerminalWorkingDirectoryObserversReceiveDecodedOSCSevenAcrossChunks(t *testing.T) {
+	guitest.Run(t, testTerminalWorkingDirectoryObserversReceiveDecodedOSCSevenAcrossChunks)
+}
+
+func testTerminalWorkingDirectoryObserversReceiveDecodedOSCSevenAcrossChunks(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	var directories []WorkingDirectory
 	stop := terminal.ObserveWorkingDirectoryChanged(func(directory WorkingDirectory) {
@@ -101,6 +114,10 @@ func TestTerminalWorkingDirectoryObserversReceiveDecodedOSCSevenAcrossChunks(t *
 }
 
 func TestTerminalWorkingDirectoryObserverRejectsUnsafeOSCSevenValues(t *testing.T) {
+	guitest.Run(t, testTerminalWorkingDirectoryObserverRejectsUnsafeOSCSevenValues)
+}
+
+func testTerminalWorkingDirectoryObserverRejectsUnsafeOSCSevenValues(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	var directories []WorkingDirectory
 	terminal.ObserveWorkingDirectoryChanged(func(directory WorkingDirectory) {
@@ -122,6 +139,10 @@ func TestTerminalWorkingDirectoryObserverRejectsUnsafeOSCSevenValues(t *testing.
 }
 
 func TestTerminalBellObserversReceiveOnlyDisplayBells(t *testing.T) {
+	guitest.Run(t, testTerminalBellObserversReceiveOnlyDisplayBells)
+}
+
+func testTerminalBellObserversReceiveOnlyDisplayBells(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	bells := 0
 	stop := terminal.ObserveBell(func() { bells++ })
@@ -158,6 +179,10 @@ func TestTerminalStreamFilterTracksBracketedPasteModeAcrossChunks(t *testing.T) 
 }
 
 func TestTerminalPreparePasteWrapsOnlyWhileBracketedPasteIsEnabled(t *testing.T) {
+	guitest.Run(t, testTerminalPreparePasteWrapsOnlyWhileBracketedPasteIsEnabled)
+}
+
+func testTerminalPreparePasteWrapsOnlyWhileBracketedPasteIsEnabled(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	payload := []byte("printf 'first'\nprintf 'second'")
 	if got := terminal.preparePaste(payload); !bytes.Equal(got, payload) {
@@ -269,6 +294,10 @@ func TestTerminalScrollbackShortcutRouting(t *testing.T) {
 }
 
 func TestTerminalShortcutCommandsRunBeforePTYInput(t *testing.T) {
+	guitest.Run(t, testTerminalShortcutCommandsRunBeforePTYInput)
+}
+
+func testTerminalShortcutCommandsRunBeforePTYInput(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	shortcut := fltk_bridge.CTRL + int('k')
 	commands := 0
@@ -288,6 +317,10 @@ func TestTerminalShortcutCommandsRunBeforePTYInput(t *testing.T) {
 }
 
 func TestTerminalInputEnabledDefaultsOnAndSuppressesTransportInputWhenDisabled(t *testing.T) {
+	guitest.Run(t, testTerminalInputEnabledDefaultsOnAndSuppressesTransportInputWhenDisabled)
+}
+
+func testTerminalInputEnabledDefaultsOnAndSuppressesTransportInputWhenDisabled(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	var input []byte
 	terminal.OnInput(func(data []byte) { input = append(input, data...) })
@@ -316,6 +349,10 @@ func TestTerminalInputEnabledDefaultsOnAndSuppressesTransportInputWhenDisabled(t
 }
 
 func TestTerminalContextMenuOnlyConsumesRightMousePush(t *testing.T) {
+	guitest.Run(t, testTerminalContextMenuOnlyConsumesRightMousePush)
+}
+
+func testTerminalContextMenuOnlyConsumesRightMousePush(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	invocations := 0
 	var state ContextMenuState
@@ -336,6 +373,10 @@ func TestTerminalContextMenuOnlyConsumesRightMousePush(t *testing.T) {
 }
 
 func TestTerminalClipboardCommandsAreSafeWithoutSelection(t *testing.T) {
+	guitest.Run(t, testTerminalClipboardCommandsAreSafeWithoutSelection)
+}
+
+func testTerminalClipboardCommandsAreSafeWithoutSelection(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	if terminal.HasSelection() {
 		t.Fatal("new terminal unexpectedly has a selection")
@@ -352,6 +393,10 @@ func TestTerminalClipboardCommandsAreSafeWithoutSelection(t *testing.T) {
 }
 
 func TestTerminalCopyAllTextCopiesCompleteRenderedOutput(t *testing.T) {
+	guitest.Run(t, testTerminalCopyAllTextCopiesCompleteRenderedOutput)
+}
+
+func testTerminalCopyAllTextCopiesCompleteRenderedOutput(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	terminal.Append("first line\r\nsecond line")
 	if !terminal.CopyAllText() {
@@ -394,6 +439,10 @@ func TestSearchTextUsesCompleteUnicodeSimpleFolding(t *testing.T) {
 }
 
 func TestSearchTextWithOptionsSupportsCaseSensitiveMatching(t *testing.T) {
+	guitest.Run(t, testSearchTextWithOptionsSupportsCaseSensitiveMatching)
+}
+
+func testSearchTextWithOptionsSupportsCaseSensitiveMatching(t *testing.T) {
 	matches := SearchTextWithOptions("Needle needle NEEDLE", "Needle", TextSearchOptions{CaseSensitive: true})
 	want := []TextMatch{{Line: 0, Column: 0, Length: 6}}
 	if len(matches) != len(want) || matches[0] != want[0] {
@@ -493,6 +542,10 @@ func TestSearchTextTreatsQueryLiterallyAndRejectsBlankInput(t *testing.T) {
 }
 
 func TestTerminalSearchTextIncludesRetainedOutput(t *testing.T) {
+	guitest.Run(t, testTerminalSearchTextIncludesRetainedOutput)
+}
+
+func testTerminalSearchTextIncludesRetainedOutput(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	terminal.Append("older NEEDLE\r\nnewer needle")
 	if got := terminal.SearchText("needle"); len(got) != 2 {
@@ -501,6 +554,10 @@ func TestTerminalSearchTextIncludesRetainedOutput(t *testing.T) {
 }
 
 func TestTerminalTextObserversTrackMutationsAndCanUnsubscribe(t *testing.T) {
+	guitest.Run(t, testTerminalTextObserversTrackMutationsAndCanUnsubscribe)
+}
+
+func testTerminalTextObserversTrackMutationsAndCanUnsubscribe(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	firstCalls := 0
 	secondCalls := 0
@@ -524,6 +581,10 @@ func TestTerminalTextObserversTrackMutationsAndCanUnsubscribe(t *testing.T) {
 }
 
 func TestTerminalTextObserversIgnoreFilteredMetadataOnlyChunks(t *testing.T) {
+	guitest.Run(t, testTerminalTextObserversIgnoreFilteredMetadataOnlyChunks)
+}
+
+func testTerminalTextObserversIgnoreFilteredMetadataOnlyChunks(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	calls := 0
 	terminal.ObserveTextChanged(func() { calls++ })
@@ -534,6 +595,10 @@ func TestTerminalTextObserversIgnoreFilteredMetadataOnlyChunks(t *testing.T) {
 }
 
 func TestTerminalRevealTextMatchCentersHistoryRow(t *testing.T) {
+	guitest.Run(t, testTerminalRevealTextMatchCentersHistoryRow)
+}
+
+func testTerminalRevealTextMatchCentersHistoryRow(t *testing.T) {
 	terminal := NewUITerminalView(nil)
 	terminal.SetHistoryRows(200)
 	for i := 0; i < 80; i++ {

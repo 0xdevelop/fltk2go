@@ -3,9 +3,15 @@ package fltk_bridge
 import (
 	"strings"
 	"testing"
+
+	"github.com/0xdevelop/fltk2go/internal/guitest"
 )
 
 func TestTerminalParsesIncrementalANSIAndUTF8(t *testing.T) {
+	guitest.Run(t, testTerminalParsesIncrementalANSIAndUTF8)
+}
+
+func testTerminalParsesIncrementalANSIAndUTF8(t *testing.T) {
 	terminal := NewTerminal(0, 0, 640, 320)
 	defer terminal.Destroy()
 	terminal.SetANSI(true)
@@ -29,7 +35,9 @@ func TestTerminalParsesIncrementalANSIAndUTF8(t *testing.T) {
 	}
 }
 
-func TestTerminalResetAndClear(t *testing.T) {
+func TestTerminalResetAndClear(t *testing.T) { guitest.Run(t, testTerminalResetAndClear) }
+
+func testTerminalResetAndClear(t *testing.T) {
 	terminal := NewTerminal(0, 0, 320, 160)
 	defer terminal.Destroy()
 	terminal.Append("before")
@@ -45,6 +53,10 @@ func TestTerminalResetAndClear(t *testing.T) {
 }
 
 func TestTerminalSelectionIsEmptyBeforeMouseSelection(t *testing.T) {
+	guitest.Run(t, testTerminalSelectionIsEmptyBeforeMouseSelection)
+}
+
+func testTerminalSelectionIsEmptyBeforeMouseSelection(t *testing.T) {
 	terminal := NewTerminal(0, 0, 320, 160)
 	defer terminal.Destroy()
 	terminal.Append("copy me")
@@ -54,6 +66,10 @@ func TestTerminalSelectionIsEmptyBeforeMouseSelection(t *testing.T) {
 }
 
 func TestTerminalFitsColumnsAfterNativeResize(t *testing.T) {
+	guitest.Run(t, testTerminalFitsColumnsAfterNativeResize)
+}
+
+func testTerminalFitsColumnsAfterNativeResize(t *testing.T) {
 	terminal := NewTerminal(0, 0, 900, 500)
 	defer terminal.Destroy()
 	before := terminal.DisplayColumns()
@@ -68,6 +84,10 @@ func TestTerminalFitsColumnsAfterNativeResize(t *testing.T) {
 }
 
 func TestTerminalScrollOffsetClampsToHistory(t *testing.T) {
+	guitest.Run(t, testTerminalScrollOffsetClampsToHistory)
+}
+
+func testTerminalScrollOffsetClampsToHistory(t *testing.T) {
 	window := NewWindow(480, 180, "terminal scroll test")
 	terminal := NewTerminal(0, 0, 480, 180)
 	window.End()
