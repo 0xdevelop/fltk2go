@@ -128,7 +128,9 @@ void go_fltk_Widget_redraw(Fl_Widget *w) {
 void go_fltk_Widget_redraw_with_background(Fl_Widget *w) {
   Fl_Window *window = w->as_window() ? nullptr : w->window();
   if (window) {
-    window->damage(FL_DAMAGE_EXPOSE, w->x(), w->y(), w->w(), w->h());
+    // FL_DAMAGE_EXPOSE alone would only copy the old back buffer of a double
+    // buffered window to the screen.
+    window->damage(FL_DAMAGE_ALL, w->x(), w->y(), w->w(), w->h());
   } else {
     w->redraw();
   }
