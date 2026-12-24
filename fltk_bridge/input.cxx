@@ -6,21 +6,29 @@
 #include <FL/Fl_Int_Input.H>
 
 #include "event_handler.h"
+#include "placeholder.h"
 
 
 const unsigned char go_FL_FLOAT_INPUT = 1;
 const unsigned char go_FL_INT_INPUT = 2;
 
-class GInput : public EventHandler<Fl_Input> {
+class GInput : public EventHandler<PlaceholderInput<Fl_Input>> {
 public:
   GInput(int x, int y, int w, int h, const char *label)
-    : EventHandler<Fl_Input>(x, y, w, h, label) {}
+    : EventHandler<PlaceholderInput<Fl_Input>>(x, y, w, h, label) {}
 };
 
 GInput *go_fltk_new_Input(int x, int y, int w, int h, const char *text) {
   return new GInput(x, y, w, h, text);
 }
 
+void go_fltk_Input_set_placeholder(Fl_Input *in, const char *text) {
+  if (auto *input = dynamic_cast<WidgetWithPlaceholder *>(in)) input->set_placeholder(text);
+}
+const char *go_fltk_Input_placeholder(Fl_Input *in) {
+  auto *input = dynamic_cast<WidgetWithPlaceholder *>(in);
+  return input ? input->placeholder_text() : "";
+}
 const char *go_fltk_Input_value(Fl_Input *in) {
   return in->value();
 }
@@ -74,20 +82,20 @@ GOutput *go_fltk_new_Output(int x, int y, int w, int h, const char *text) {
   return new GOutput(x, y, w, h, text);
 }
 
-class GFloat_Input : public EventHandler<Fl_Float_Input> {
+class GFloat_Input : public EventHandler<PlaceholderInput<Fl_Float_Input>> {
 public:
   GFloat_Input(int x, int y, int w, int h, const char *label)
-    : EventHandler<Fl_Float_Input>(x, y, w, h, label) {}
+    : EventHandler<PlaceholderInput<Fl_Float_Input>>(x, y, w, h, label) {}
 };
 
 GFloat_Input *go_fltk_new_Float_Input(int x, int y, int w, int h, const char *text) {
   return new GFloat_Input(x, y, w, h, text);
 }
 
-class GInt_Input : public EventHandler<Fl_Int_Input> {
+class GInt_Input : public EventHandler<PlaceholderInput<Fl_Int_Input>> {
 public:
   GInt_Input(int x, int y, int w, int h, const char *label)
-    : EventHandler<Fl_Int_Input>(x, y, w, h, label) {}
+    : EventHandler<PlaceholderInput<Fl_Int_Input>>(x, y, w, h, label) {}
 };
 
 GInt_Input *go_fltk_new_Int_Input(int x, int y, int w, int h, const char *text) {
