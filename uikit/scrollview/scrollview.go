@@ -60,6 +60,7 @@ func (s *UIScrollView) AddSubview(child view.Viewable) {
 	}
 	s.raw.Add(cv.Raw())
 	cv.BindHost(s.raw)
+	s.v.AddAutomationChild(child)
 }
 
 func (s *UIScrollView) ScrollTo(x, y int) {
@@ -104,4 +105,5 @@ func (s *UIScrollView) RemoveSubview(child view.Viewable) {
 		return
 	}
 	s.raw.Remove(cv.Raw())
+	s.v.RemoveAutomationChild(child)
 }
