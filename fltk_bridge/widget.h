@@ -43,6 +43,7 @@ extern "C" {
   extern void go_fltk_Widget_set_position(Fl_Widget* w, int x, int y);
   extern void go_fltk_Widget_resize(Fl_Widget* w, int x, int y, int width, int height);
   extern void go_fltk_Widget_redraw(Fl_Widget* w);
+  extern void go_fltk_Widget_redraw_with_background(Fl_Widget* w);
   extern void go_fltk_Widget_deactivate(Fl_Widget* w);
   extern void go_fltk_Widget_activate(Fl_Widget *w);
   extern unsigned int go_fltk_Widget_active(Fl_Widget* w);  

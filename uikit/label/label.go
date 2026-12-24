@@ -123,7 +123,7 @@ func (l *UILabel) SetText(s string) {
 		l.preparedText = nil
 	}
 	if l.raw != nil {
-		l.raw.Redraw()
+		l.raw.RedrawWithBackground()
 	}
 }
 
@@ -136,7 +136,7 @@ func (l *UILabel) ApplyStyle(style LabelStyle) {
 		l.preparedText = textlayout.Prepare(l.text, l.style.Font, l.style.FontSize)
 	}
 	if l.raw != nil {
-		l.raw.Redraw()
+		l.raw.RedrawWithBackground()
 	}
 }
 
@@ -156,7 +156,7 @@ func (l *UILabel) SetFontSize(px int) {
 		l.preparedText = textlayout.Prepare(l.text, l.style.Font, l.style.FontSize)
 	}
 	if l.raw != nil {
-		l.raw.Redraw()
+		l.raw.RedrawWithBackground()
 	}
 }
 
@@ -166,7 +166,7 @@ func (l *UILabel) SetTextColor(c uint) {
 	}
 	l.style.TextColor = c
 	if l.raw != nil {
-		l.raw.Redraw()
+		l.raw.RedrawWithBackground()
 	}
 }
 
@@ -179,7 +179,7 @@ func (l *UILabel) SetFont(font fltk_bridge.Font) {
 		l.preparedText = textlayout.Prepare(l.text, l.style.Font, l.style.FontSize)
 	}
 	if l.raw != nil {
-		l.raw.Redraw()
+		l.raw.RedrawWithBackground()
 	}
 }
 
@@ -189,7 +189,7 @@ func (l *UILabel) SetAlignment(align fltk_bridge.Align) {
 	}
 	l.style.Align = align
 	if l.raw != nil {
-		l.raw.Redraw()
+		l.raw.RedrawWithBackground()
 	}
 }
 
@@ -199,7 +199,7 @@ func (l *UILabel) SetFrame(boxType fltk_bridge.BoxType) {
 	}
 	l.style.BoxType = boxType
 	if l.raw != nil {
-		l.raw.Redraw()
+		l.raw.RedrawWithBackground()
 	}
 }
 
@@ -209,7 +209,7 @@ func (l *UILabel) SetBackgroundColor(rgb uint) {
 	}
 	l.style.BgColor = rgb
 	if l.raw != nil {
-		l.raw.Redraw()
+		l.raw.RedrawWithBackground()
 	}
 }
 
