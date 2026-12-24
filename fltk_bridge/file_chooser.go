@@ -289,3 +289,11 @@ func (c *NativeFileChooser) SetType(typ NativeFileChooserType) {
 	}
 	C.go_fltk_NativeFileChooser_set_type(c.ptr, C.int(typ))
 }
+
+// ErrorMessage describes the failure after Show returned -1.
+func (c *NativeFileChooser) ErrorMessage() string {
+	if c.ptr == nil {
+		panic(ErrNativeFileChooserDestroyed)
+	}
+	return C.GoString(C.go_fltk_NativeFileChooser_errmsg(c.ptr))
+}

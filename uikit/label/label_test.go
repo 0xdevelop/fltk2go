@@ -25,6 +25,9 @@ func testChangesRepaintBackground(t *testing.T) {
 	panel := fltk_bridge.NewGroup(0, 0, 200, 100)
 	panel.SetBox(fltk_bridge.SHADOW_BOX)
 	l := NewUILabel(&foundation.Rect{X: 10, Y: 10, Width: 100, Height: 30}, "first")
+	if l.Text() != "first" {
+		t.Fatalf("Text = %q, want first", l.Text())
+	}
 	panel.End()
 	win.End()
 	win.Show()

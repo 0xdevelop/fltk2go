@@ -139,6 +139,30 @@ theme.Apply(theme.Dark())    // 运行中随时切换，已有控件自动跟随
 
 ---
 
+## 桌面能力
+
+| 包 | 能力 |
+|---|---|
+| `uikit/dialog` | 系统文件对话框 `OpenFile`、`OpenFiles`、`OpenDirectory`、`SaveFile`，用户取消时返回 `ErrCancelled`。另有消息、最多三个选项的选择、文本与密码输入、颜色选择 |
+| `uikit/clipboard` | 读写剪贴板文本。读取用回调返回结果，因为 Linux 上内容可能稍后才到 |
+| `uikit/timer` | `After` 执行一次，`Every` 重复执行，都可以用 `Stop` 取消 |
+| `uikit/combobox` | 可以输入也可以选择的组合框 |
+
+示例见 `examples/desktop`。
+
+界面只能在主线程上修改。从其他 goroutine 更新界面时，先在主线程调用一次 `fltk2go.Lock()`，再用 `fltk2go.RunOnMain`：
+
+```go
+fltk2go.Lock() // 在 fltk2go.Run 之前
+
+go func() {
+	result := download()
+	fltk2go.RunOnMain(func() { title.SetText(result) })
+}()
+```
+
+---
+
 ## 运行示例
 
 ```shell

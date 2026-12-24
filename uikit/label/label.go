@@ -142,6 +142,14 @@ func (l *UILabel) View() *view.UIView {
 	return &l.v
 }
 
+// Text returns the full text, even if it is drawn shortened.
+func (l *UILabel) Text() string {
+	if l == nil {
+		return ""
+	}
+	return l.text
+}
+
 func (l *UILabel) SetText(s string) {
 	if l == nil {
 		return

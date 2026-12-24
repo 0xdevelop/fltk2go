@@ -2,18 +2,26 @@ package uikit
 
 import (
 	"github.com/0xdevelop/fltk2go/foundation"
+	"github.com/0xdevelop/fltk2go/uikit/alert"
 	"github.com/0xdevelop/fltk2go/uikit/appevent"
 	"github.com/0xdevelop/fltk2go/uikit/button"
+	"github.com/0xdevelop/fltk2go/uikit/checkbox"
+	"github.com/0xdevelop/fltk2go/uikit/combobox"
 	"github.com/0xdevelop/fltk2go/uikit/dialog"
+	"github.com/0xdevelop/fltk2go/uikit/dropdown"
 	"github.com/0xdevelop/fltk2go/uikit/group"
+	"github.com/0xdevelop/fltk2go/uikit/imageview"
 	"github.com/0xdevelop/fltk2go/uikit/input"
 	"github.com/0xdevelop/fltk2go/uikit/label"
+	"github.com/0xdevelop/fltk2go/uikit/loginview"
 	"github.com/0xdevelop/fltk2go/uikit/menubar"
+	"github.com/0xdevelop/fltk2go/uikit/navigationbar"
 	"github.com/0xdevelop/fltk2go/uikit/progress"
 	"github.com/0xdevelop/fltk2go/uikit/scrollview"
 	"github.com/0xdevelop/fltk2go/uikit/slider"
 	"github.com/0xdevelop/fltk2go/uikit/splitview"
 	"github.com/0xdevelop/fltk2go/uikit/stackview"
+	"github.com/0xdevelop/fltk2go/uikit/stepper"
 	switchview "github.com/0xdevelop/fltk2go/uikit/switch"
 	"github.com/0xdevelop/fltk2go/uikit/tableview"
 	"github.com/0xdevelop/fltk2go/uikit/tabview"
@@ -52,6 +60,20 @@ type TabContextMenuState = tabview.TabContextMenuState
 type TabMoveRequest = tabview.TabMoveRequest
 type TabListItem = tabview.TabListItem
 type UITextField = textfield.UITextField
+type UISecretTextField = textfield.UISecretTextField
+type UICheckbox = checkbox.UICheckbox
+type UIDropdown = dropdown.UIDropdown
+type UIComboBox = combobox.UIComboBox
+type UIStepper = stepper.UIStepper
+type UIImageView = imageview.UIImageView
+type UIAlert = alert.UIAlert
+type UINavigationBar = navigationbar.UINavigationBar
+type UINavigationItem = navigationbar.UINavigationItem
+type UIBarButtonItem = navigationbar.UIBarButtonItem
+type LoginView = loginview.LoginView
+type ButtonVariant = button.Variant
+type FileOptions = dialog.FileOptions
+type FileFilter = dialog.FileFilter
 type UISlider = slider.UISlider
 type UIProgressView = progress.UIProgressView
 type UISwitch = switchview.UISwitch
@@ -78,6 +100,11 @@ const (
 	CheckboxButton = button.CheckboxButton
 	RadioButton    = button.RadioButton
 	ToggleButton   = button.ToggleButton
+
+	PrimaryButton     = button.Primary
+	SecondaryButton   = button.Secondary
+	DestructiveButton = button.Destructive
+	PlainButton       = button.Plain
 
 	TextInput   = input.TextInput
 	IntInput    = input.IntInput
@@ -177,6 +204,54 @@ func NewUITextField(x, y, width, height int, placeholder string) *UITextField {
 	return textfield.NewUITextField(x, y, width, height, placeholder)
 }
 
+func NewUICard(r *foundation.Rect) *UIGroup {
+	return group.NewUICard(r)
+}
+
+func NewUISecretTextField(x, y, width, height int, placeholder string) *UISecretTextField {
+	return textfield.NewUISecretTextField(x, y, width, height, placeholder)
+}
+
+func NewUICheckbox(r *foundation.Rect, title string) *UICheckbox {
+	return checkbox.NewUICheckbox(r, title)
+}
+
+func NewUIDropdown(r *foundation.Rect) *UIDropdown {
+	return dropdown.NewUIDropdown(r)
+}
+
+func NewUIComboBox(r *foundation.Rect) *UIComboBox {
+	return combobox.NewUIComboBox(r)
+}
+
+func NewUIStepper(r *foundation.Rect) *UIStepper {
+	return stepper.NewUIStepper(r)
+}
+
+func NewUIImageView(r *foundation.Rect) *UIImageView {
+	return imageview.NewUIImageView(r)
+}
+
+func NewUIAlert(title, message string) *UIAlert {
+	return alert.NewUIAlert(title, message)
+}
+
+func NewUINavigationBar(r *foundation.Rect) *UINavigationBar {
+	return navigationbar.NewUINavigationBar(r)
+}
+
+func NewUINavigationItem(title string) *UINavigationItem {
+	return navigationbar.NewUINavigationItem(title)
+}
+
+func NewUIBarButtonItem(title string, handler func()) *UIBarButtonItem {
+	return navigationbar.NewUIBarButtonItem(title, handler)
+}
+
+func NewLoginView(r *foundation.Rect) *LoginView {
+	return loginview.NewLoginView(r)
+}
+
 func NewUISlider(r *foundation.Rect) *UISlider {
 	return slider.NewUISlider(r)
 }
@@ -230,3 +305,23 @@ func Choice(message string, options ...string) int {
 func TitledChoice(title, message string, options ...string) int {
 	return dialog.TitledChoice(title, message, options...)
 }
+
+func Prompt(title, message, initial string) (string, bool) {
+	return dialog.Prompt(title, message, initial)
+}
+
+func PromptPassword(title, message string) (string, bool) {
+	return dialog.PromptPassword(title, message)
+}
+
+func PickColor(title string, initial uint) (uint, bool) {
+	return dialog.PickColor(title, initial)
+}
+
+func OpenFile(options FileOptions) (string, error) { return dialog.OpenFile(options) }
+
+func OpenFiles(options FileOptions) ([]string, error) { return dialog.OpenFiles(options) }
+
+func OpenDirectory(options FileOptions) (string, error) { return dialog.OpenDirectory(options) }
+
+func SaveFile(options FileOptions) (string, error) { return dialog.SaveFile(options) }

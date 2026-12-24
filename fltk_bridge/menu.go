@@ -6,6 +6,7 @@ package fltk_bridge
 */
 import "C"
 import (
+	"strings"
 	"unsafe"
 )
 
@@ -38,6 +39,18 @@ func (m *menu) releaseItemCallbacks() {
 		globalCallbackMap.unregister(itemCallbackId)
 	}
 	m.itemCallbacks = m.itemCallbacks[:0]
+}
+
+var menuLabelEscaper = strings.NewReplacer(`\`, `\\`, "/", `\/`, "&", "&&")
+
+// EscapeMenuLabel makes FLTK show label as it is. Without it, "/" starts a
+// submenu and "&" marks a shortcut letter.
+func EscapeMenuLabel(label string) string {
+	escaped := menuLabelEscaper.Replace(label)
+	if strings.HasPrefix(escaped, "_") { // a leading underscore draws a divider
+		escaped = `\` + escaped
+	}
+	return escaped
 }
 
 // Add adds a new menu item with the given label that when chosen will execute
