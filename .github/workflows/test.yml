@@ -38,6 +38,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb openbox build-essential libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxfixes-dev libxcursor-dev libxft-dev libxrender-dev libfontconfig1-dev
+      # The bundled libraries use the MSVCRT runtime, while the gcc on the
+      # runner uses UCRT and cannot link them.
+      - name: Install the MSYS2 mingw64 toolchain
+        if: runner.os == 'Windows'
+        run: |
+          /c/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-gcc
+          cygpath -w /c/msys64/mingw64/bin >> "$GITHUB_PATH"
       - name: Vet
         run: go vet ./... && cd examples && go vet ./...
       - name: Test
