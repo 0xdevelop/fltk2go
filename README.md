@@ -57,7 +57,6 @@
 | TypeScript 声明界面，构建期生成 Go | 可用 |
 | 调试自动化（HTTP、MCP、截图、对话框） | 可用，仅限调试构建 |
 | 运行时执行脚本（`quickjs_bridge`） | 实验，未接到 uikit |
-| 图表、网格布局的 uikit 封装 | 未完成。`fltk_bridge` 已有 `Chart` 和 `Grid` 可以直接使用 |
 
 ---
 
@@ -194,6 +193,27 @@ go run ./counter/main.go      # 单个示例，可在 IDE 里断点调试
 
 ---
 
+## 图表
+
+`uikit/chart` 提供柱状图、折线图、面积图和环形图，支持多系列、图例和悬停查看数值。绘制和悬停都在原生侧完成。
+
+```go
+c := chart.NewUIChart(&foundation.Rect{X: 24, Y: 24, Width: 480, Height: 240}, chart.Line)
+c.SetCategories([]string{"周一", "周二", "周三"})
+c.SetSeries(
+	chart.Series{Name: "上传", Values: []float64{12, 18, 9}},
+	chart.Series{Name: "下载", Values: []float64{30, 26, 41}},
+)
+```
+
+- 默认配色按固定顺序分配，相邻颜色对色觉障碍读者也可区分，并随主题切换。最多 8 个系列
+- 缺失的数据用 `math.NaN()`，折线会在此断开
+- `Table()` 返回数据表文本，自动化快照里也能读到
+
+`uikit/gridview` 按行列排布控件并随窗口缩放，`uikit/segmentedcontrol` 是单选分段控件。示例见 `examples/dashboard`。
+
+---
+
 ## TypeScript 声明界面
 
 界面可以用 TypeScript 声明，构建期翻译成调用 uikit 的普通 Go 代码。运行时没有脚本引擎，发布的程序里也没有 TypeScript。开发机需要 [bun](https://bun.sh)，只使用已生成代码的人不需要。
@@ -219,7 +239,7 @@ go run github.com/0xdevelop/fltk2go/cmd/uikit_generate -package ui -out ui/setti
 
 生成的代码包含 `BuildSettings(parent, handlers)`、每个控件的字段，以及接口 `SettingsHandlers`。事件由 Go 方法实现，缺少方法或参数不对时编译失败。坐标都相对窗口左上角，放在容器里的控件也一样。完整示例见 `examples/declarative`。
 
-可用的控件、属性和事件由 `uikit_catalog` 统一定义，目前有 `label`、`button`、`textField`、`checkbox`、`toggle`、`slider`、`progress`、`dropdown`、`textView`、`group`、`scrollView`、`stackView`。增加控件时只改这个目录，再运行 `go generate ./ts_view`。
+可用的控件、属性和事件由 `uikit_catalog` 统一定义，目前有 `label`、`button`、`textField`、`checkbox`、`toggle`、`slider`、`progress`、`dropdown`、`textView`、`group`、`scrollView`、`stackView`、`gridView`、`segmentedControl`、`chart`。增加控件时只改这个目录，再运行 `go generate ./ts_view`。
 
 在运行时执行脚本仍是实验。`quickjs_bridge` 目前能在 macOS 上求值、编译字节码和注册宿主函数，还没有接到 uikit。Linux、Windows 默认不编译它，需先运行 `./build_libs.sh quickjs-ng`，再加 `-tags fltk2go_quickjs`，这两个平台也还没有跑通。
 

@@ -5,10 +5,12 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/alert"
 	"github.com/0xdevelop/fltk2go/uikit/appevent"
 	"github.com/0xdevelop/fltk2go/uikit/button"
+	"github.com/0xdevelop/fltk2go/uikit/chart"
 	"github.com/0xdevelop/fltk2go/uikit/checkbox"
 	"github.com/0xdevelop/fltk2go/uikit/combobox"
 	"github.com/0xdevelop/fltk2go/uikit/dialog"
 	"github.com/0xdevelop/fltk2go/uikit/dropdown"
+	"github.com/0xdevelop/fltk2go/uikit/gridview"
 	"github.com/0xdevelop/fltk2go/uikit/group"
 	"github.com/0xdevelop/fltk2go/uikit/imageview"
 	"github.com/0xdevelop/fltk2go/uikit/input"
@@ -18,6 +20,7 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/navigationbar"
 	"github.com/0xdevelop/fltk2go/uikit/progress"
 	"github.com/0xdevelop/fltk2go/uikit/scrollview"
+	"github.com/0xdevelop/fltk2go/uikit/segmentedcontrol"
 	"github.com/0xdevelop/fltk2go/uikit/slider"
 	"github.com/0xdevelop/fltk2go/uikit/splitview"
 	"github.com/0xdevelop/fltk2go/uikit/stackview"
@@ -325,3 +328,28 @@ func OpenFiles(options FileOptions) ([]string, error) { return dialog.OpenFiles(
 func OpenDirectory(options FileOptions) (string, error) { return dialog.OpenDirectory(options) }
 
 func SaveFile(options FileOptions) (string, error) { return dialog.SaveFile(options) }
+
+type (
+	UIChart            = chart.UIChart
+	ChartKind          = chart.Kind
+	ChartSeries        = chart.Series
+	UIGridView         = gridview.UIGridView
+	UISegmentedControl = segmentedcontrol.UISegmentedControl
+)
+
+const (
+	ChartBar   = chart.Bar
+	ChartLine  = chart.Line
+	ChartArea  = chart.Area
+	ChartDonut = chart.Donut
+)
+
+func NewUIChart(r *foundation.Rect, kind ChartKind) *UIChart { return chart.NewUIChart(r, kind) }
+
+func NewUIGridView(r *foundation.Rect, columns int) *UIGridView {
+	return gridview.NewUIGridView(r, columns)
+}
+
+func NewUISegmentedControl(r *foundation.Rect) *UISegmentedControl {
+	return segmentedcontrol.NewUISegmentedControl(r)
+}
