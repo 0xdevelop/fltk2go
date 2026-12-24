@@ -142,12 +142,12 @@ function toBuild() {
 
         # Build for macOS x64
         CGO_LDFLAGS="-lpthread -framework OpenGL"
-        CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 CGO_LDFLAGS=$CGO_LDFLAGS go build -o "${build_path}/${RUN_MODE}/darwin/amd64/${product_name}" -trimpath -ldflags "${ld_flag_master}" main.go
+        CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 CGO_LDFLAGS=$CGO_LDFLAGS go build -o "${build_path}/${RUN_MODE}/darwin/amd64/${product_name}" -trimpath -ldflags "${ld_flag_master}" .
         chmod a+x "${build_path}/${RUN_MODE}/darwin/amd64/${product_name}"
 #        package_macos_app "${build_path}/${RUN_MODE}/darwin/amd64" "amd64"
 
         # Build for macOS arm64
-        CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 CGO_LDFLAGS=$CGO_LDFLAGS go build -o "${build_path}/${RUN_MODE}/darwin/arm64/${product_name}" -trimpath -ldflags "${ld_flag_master}" main.go
+        CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 CGO_LDFLAGS=$CGO_LDFLAGS go build -o "${build_path}/${RUN_MODE}/darwin/arm64/${product_name}" -trimpath -ldflags "${ld_flag_master}" .
         chmod a+x "${build_path}/${RUN_MODE}/darwin/arm64/${product_name}"
 #        package_macos_app "${build_path}/${RUN_MODE}/darwin/arm64" "arm64"
 
@@ -212,7 +212,7 @@ function toBuild() {
 
       mkdir -p ${build_path}/${RUN_MODE}/linux/${goarch}
 
-      CGO_ENABLED=1 GOOS=linux GOARCH=${goarch} go build -trimpath -ldflags "${ld_flag_master}" -o ${build_path}/${RUN_MODE}/linux/${goarch}/${product_name} main.go
+      CGO_ENABLED=1 GOOS=linux GOARCH=${goarch} go build -trimpath -ldflags "${ld_flag_master}" -o ${build_path}/${RUN_MODE}/linux/${goarch}/${product_name} .
       chmod a+x ${build_path}/${RUN_MODE}/linux/${goarch}/${product_name}
 
       package_linux_files "${goarch}"
