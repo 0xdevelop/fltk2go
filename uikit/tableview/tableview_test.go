@@ -18,8 +18,9 @@ type fakeBridgeTable struct {
 	focuses    int
 }
 
-func (f *fakeBridgeTable) SetRows(rows int) { f.rows = rows }
-func (f *fakeBridgeTable) Redraw()          { f.redraws++ }
+func (f *fakeBridgeTable) SetRows(rows int)            { f.rows = rows }
+func (f *fakeBridgeTable) SetRowHeights(func(int) int) {}
+func (f *fakeBridgeTable) Redraw()                     { f.redraws++ }
 func (f *fakeBridgeTable) SetDrawCellHandler(fn func(ctx fltk_bridge.TableContext, row, col int, x, y, w, h int)) {
 	f.draw = fn
 }
@@ -52,6 +53,7 @@ func TestEmptyMessagePublishesSemanticStateAndTracksRows(t *testing.T) {
 	tv := newWithBridgeTable(bridge)
 	ds := &sliceDataSource{}
 	tv.SetDataSource(ds)
+	bridge.redraws = 0
 
 	tv.SetEmptyMessage("No matching connections")
 	if got := tv.View().AutomationSnapshot().Properties["emptyMessage"]; got != "No matching connections" {
@@ -136,6 +138,7 @@ func TestReloadDataUsesDataSourceAndClearsVisibleCells(t *testing.T) {
 	tv := newWithBridgeTable(bridge)
 	ds := &sliceDataSource{rows: 2}
 	tv.SetDataSource(ds)
+	bridge.redraws = 0
 
 	tv.ReloadData()
 

@@ -16,6 +16,8 @@ type TableInteraction struct {
 // BridgeTable is the minimal interface TableView needs from the underlying FLTK table.
 type BridgeTable interface {
 	SetRows(rows int)
+	// SetRowHeights asks height for every current row.
+	SetRowHeights(height func(row int) int)
 	Redraw()
 	SetDrawCellHandler(fn func(ctx fltk_bridge.TableContext, row, col int, x, y, w, h int))
 	SetEventHandler(fn func(TableInteraction) bool)

@@ -71,7 +71,7 @@ func newWithBridgeTable(bt BridgeTable) *TableView {
 	tv := &TableView{
 		table:            bt,
 		selectedRow:      -1,
-		defaultRowHeight: 24,
+		defaultRowHeight: nativeRowHeight,
 		headerHeight:     24,
 		reusePool:        map[string][]*TableViewCell{},
 		visible:          map[string]*TableViewCell{},
@@ -131,22 +131,44 @@ func (tv *TableView) Raw() BridgeTable {
 	return tv.table
 }
 
+// SetDataSource sets where rows come from and loads them. Call ReloadData
+// when the data changes later.
 func (tv *TableView) SetDataSource(ds DataSource) {
 	if tv != nil {
 		tv.dataSource = ds
+		tv.ReloadData()
 	}
 }
 
+// SetDelegate sets the receiver of selection events and the source of row
+// heights.
 func (tv *TableView) SetDelegate(d Delegate) {
 	if tv != nil {
 		tv.delegate = d
+		tv.applyRowHeights()
 	}
 }
 
+// SetDefaultRowHeight sets the height of rows for which the delegate returns 0.
 func (tv *TableView) SetDefaultRowHeight(h int) {
 	if tv != nil && h > 0 {
 		tv.defaultRowHeight = h
+		tv.applyRowHeights()
 	}
+}
+
+func (tv *TableView) applyRowHeights() {
+	if tv.table == nil {
+		return
+	}
+	tv.table.SetRowHeights(func(row int) int {
+		if tv.delegate != nil {
+			if h := tv.delegate.RowHeight(tv, row); h > 0 {
+				return h
+			}
+		}
+		return tv.defaultRowHeight
+	})
 }
 
 func (tv *TableView) SetHeaderHeight(h int) {
@@ -430,6 +452,7 @@ func (tv *TableView) ReloadData() {
 		tv.selectedRow = -1
 	}
 	tv.table.SetRows(rows)
+	tv.applyRowHeights()
 	tv.table.Redraw()
 }
 
@@ -477,7 +500,7 @@ func (tv *TableView) onDrawCell(ctx fltk_bridge.TableContext, row, col int, x, y
 		cell := tv.cellFor(row, col)
 
 		bgColor := fltk_bridge.Color(0xFFFFFF00)
-		selected := tv.table != nil && tv.table.GetSelectedRow() == row
+		selected := tv.GetSelectedRow() == row
 		if selected {
 			bgColor = fltk_bridge.Color(0xBBDEFB00)
 		} else if row%2 == 1 {

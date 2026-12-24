@@ -9,7 +9,13 @@ type bridgeTableImpl struct {
 	table           *fltk_bridge.TableRow
 	drawCellHandler func(ctx fltk_bridge.TableContext, row, col int, x, y, w, h int)
 	eventHandler    func(TableInteraction) bool
+	// uniformHeight is the height shared by all rows, or 0 when they differ.
+	uniformHeight int
 }
+
+// nativeRowHeight is the height FLTK gives the first row of an empty table.
+// Later rows take the height of the row before them.
+const nativeRowHeight = 25
 
 // newBridgeTableImpl 创建一个新的 bridgeTableImpl 实例
 func newBridgeTableImpl(x, y, w, h int) *bridgeTableImpl {
@@ -19,14 +25,14 @@ func newBridgeTableImpl(x, y, w, h int) *bridgeTableImpl {
 	// 设置初始属性
 	table.SetColumnCount(1)                       // 默认1列，可根据需要调整
 	table.SetColumnWidthAll(w)                    // 单列默认占满可用宽度，避免示例行挤在左侧
-	table.SetRowHeightAll(30)                     // 默认行高30
 	table.EnableColumnHeaders()                   // 启用列头
 	table.SetColumnHeaderHeight(30)               // 列头高度
 	table.SetColor(fltk_bridge.Color(0xFFFFFF00)) // 白色背景
 
 	// 创建 bridgeTableImpl 实例
 	bt := &bridgeTableImpl{
-		table: table,
+		table:         table,
+		uniformHeight: nativeRowHeight,
 	}
 
 	// 设置 FLTK TableRow 的绘制回调
@@ -56,6 +62,49 @@ func newBridgeTableImpl(x, y, w, h int) *bridgeTableImpl {
 // SetRows 设置表格行数
 func (bt *bridgeTableImpl) SetRows(rows int) {
 	bt.table.SetRowCount(rows)
+	if rows == 0 {
+		bt.uniformHeight = nativeRowHeight
+	}
+}
+
+// SetRowHeights 设置每一行的高度。FLTK 每改一行就重新计算整张表，行高一致时
+// 只改首行，其余行在重新增加行数时沿用，避免大表变慢。
+func (bt *bridgeTableImpl) SetRowHeights(height func(row int) int) {
+	rows := bt.table.RowCount()
+	if rows == 0 {
+		return
+	}
+	heights := make([]int, rows)
+	uniform := true
+	for row := range heights {
+		heights[row] = height(row)
+		uniform = uniform && heights[row] == heights[0]
+	}
+	if !uniform {
+		bt.uniformHeight = 0
+		for row, h := range heights {
+			bt.table.SetRowHeight(row, h)
+		}
+		return
+	}
+	if bt.uniformHeight == heights[0] {
+		return
+	}
+	bt.uniformHeight = heights[0]
+	var selected []int
+	for row := range heights {
+		if bt.table.IsRowSelected(row) {
+			selected = append(selected, row)
+		}
+	}
+	top := bt.table.TopRow()
+	bt.table.SetRowCount(1)
+	bt.table.SetRowHeight(0, heights[0])
+	bt.table.SetRowCount(rows)
+	bt.table.SetTopRow(top)
+	for _, row := range selected {
+		bt.SelectRow(row)
+	}
 }
 
 // Redraw 重绘表格
@@ -130,9 +179,10 @@ func (bt *bridgeTableImpl) InsertRow(row int) {
 	// 插入一行的逻辑
 	// 注意：TableRow 没有直接的插入行方法，需要重新设置行数
 	// 实际应用中可能需要更复杂的逻辑来保存和恢复数据
-	currentRows := bt.table.RowCount() - 1 // 减去表头
+	// 列头不计入 RowCount
+	currentRows := bt.table.RowCount()
 	if row >= 0 && row <= currentRows {
-		bt.table.SetRowCount(currentRows + 2) // +1 用于新行，+1 用于表头
+		bt.SetRows(currentRows + 1)
 	}
 }
 
@@ -141,9 +191,9 @@ func (bt *bridgeTableImpl) DeleteRow(row int) {
 	// 删除一行的逻辑
 	// 注意：TableRow 没有直接的删除行方法，需要重新设置行数
 	// 实际应用中可能需要更复杂的逻辑来保存和恢复数据
-	currentRows := bt.table.RowCount() - 1 // 减去表头
-	if row >= 0 && row < currentRows && currentRows > 0 {
-		bt.table.SetRowCount(currentRows) // 减少一行，保持表头
+	currentRows := bt.table.RowCount()
+	if row >= 0 && row < currentRows {
+		bt.SetRows(currentRows - 1)
 	}
 }
 
