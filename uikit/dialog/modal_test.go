@@ -89,8 +89,8 @@ func testFileChooserSetup(t *testing.T) {
 		Filters: []FileFilter{{Name: "CSV", Extensions: []string{"csv"}}},
 	}, fltk_bridge.NativeFileChooser_BROWSE_SAVE_FILE)
 	defer c.Destroy()
-	if c.Title() != "Export" || c.Directory() != "/tmp" || c.PresetFile() != "report.csv" || c.FilterCount() != 1 {
-		t.Fatalf("title %q, directory %q, file %q, %d filters", c.Title(), c.Directory(), c.PresetFile(), c.FilterCount())
+	if c.Title() != "Export" || c.Directory() != "/tmp" || c.PresetFile() != "report.csv" || c.Filter() != "CSV\t*.csv" {
+		t.Fatalf("title %q, directory %q, file %q, filter %q", c.Title(), c.Directory(), c.PresetFile(), c.Filter())
 	}
 	if c.Options()&fltk_bridge.NativeFileChooser_SAVEAS_CONFIRM == 0 {
 		t.Fatal("saving over an existing file is not confirmed")
