@@ -14,6 +14,7 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/view"
 
 	example_auth "examples/auth"
+	example_closabletabs "examples/closabletabs"
 	example_comprehensive "examples/comprehensive"
 	example_counter "examples/counter"
 	example_input "examples/input"
@@ -24,7 +25,9 @@ import (
 	example_tableview "examples/tableview"
 	example_tableview_demo "examples/tableview_demo"
 	example_tabs "examples/tabs"
+	example_terminalview "examples/terminalview"
 	example_tray "examples/tray"
+	example_windowshortcuts "examples/windowshortcuts"
 )
 
 const (
@@ -214,6 +217,52 @@ var examples = []example{
 		dir:       "./tray",
 		buildFunc: example_tray.BuildView,
 	},
+	{
+		title: "TerminalView",
+		html: `<h2>TerminalView</h2>
+<p>终端视图的回滚与搜索示例，不连接真实 PTY。</p>
+<b>演示要点：</b>
+<ul>
+<li>SetHistoryRows 保留历史行，Append 解析 ANSI 颜色与 UTF-8</li>
+<li>Shift+PageUp / PageDown 翻页，Shift+Home / End 跳到首尾</li>
+<li>SearchText 与 RevealTextMatch 定位历史输出</li>
+<li>右键菜单 OnContextMenu：复制、粘贴、查找</li>
+</ul>`,
+		dir: "./terminalview",
+		buildFunc: func(parent *view.UIView) view.Viewable {
+			return example_terminalview.BuildView(parent)
+		},
+	},
+	{
+		title: "Closable Tabs",
+		html: `<h2>Closable Tabs</h2>
+<p>由应用控制关闭、排序和固定的标签页。</p>
+<b>演示要点：</b>
+<ul>
+<li>SetTabsClosable 与 OnTabCloseRequested，中键也可关闭</li>
+<li>拖动标签触发 OnTabMoveRequested，由应用调用 MoveTab</li>
+<li>SetTabPinned 固定标签</li>
+<li>标签放不下时用 OnTabListRequested 弹出完整列表</li>
+</ul>`,
+		dir:       "./closabletabs",
+		buildFunc: example_closabletabs.BuildView,
+	},
+	{
+		title: "Window Shortcuts",
+		html: `<h2>Window Shortcuts</h2>
+<p>Ctrl+K 聚焦搜索框，终端获得焦点时也不会吞掉快捷键。</p>
+<b>演示要点：</b>
+<ul>
+<li>UIWindow.OnShortcut 注册窗口级快捷键（独立运行时）</li>
+<li>UITerminalView.OnShortcut 先于终端输入处理</li>
+<li>Input.OnNavigation 处理上下、回车和 Esc</li>
+</ul>
+<p><i>预览区没有自己的窗口，快捷键由示例的父视图接收。</i></p>`,
+		dir: "./windowshortcuts",
+		buildFunc: func(parent *view.UIView) view.Viewable {
+			return example_windowshortcuts.BuildView(parent).Search
+		},
+	},
 }
 
 func main() {
@@ -277,19 +326,14 @@ func main() {
 	previewTitle.SetLabelSize(15)
 	previewTitle.SetAlign(fltk_bridge.ALIGN_LEFT | fltk_bridge.ALIGN_INSIDE)
 
-	previewArea := fltk_bridge.NewGroup(middleSplit, 44, rightW, winH-44)
-	previewArea.End()
+	preview := newPreviewPane(middleSplit, 44, rightW, winH-44)
 
-	rightGrp.Resizable(previewArea)
+	rightGrp.Resizable(preview.scroll)
 	rightGrp.End()
 
 	tile.End()
 
-	// Create a UIView for previewArea so BuildView can use it
-	previewView := &view.UIView{}
-	previewView.BindRaw(previewArea)
-	previewView.BindHost(previewArea)
-	previewView.SetAutomationID("examples.preview").
+	preview.view.SetAutomationID("examples.preview").
 		SetAutomationName("Examples preview area").
 		SetAutomationRole("region")
 
@@ -318,25 +362,11 @@ func main() {
 		if idx < 0 || idx >= len(examples) {
 			return
 		}
-		view.AutomationUnregisterPrefix("counter.")
-		view.AutomationUnregisterPrefix("input.")
-		view.AutomationUnregisterPrefix("slider.")
-		previewView.ClearAutomationChildren()
 		e := examples[idx]
 		titleBar.SetLabel("  " + e.title)
 		titleBar.Redraw()
 		helpView.SetValue(e.html)
-
-		// Clear the preview area
-		previewArea.Clear()
-
-		// Build the new view
-		if e.buildFunc != nil {
-			previewArea.Begin()
-			e.buildFunc(previewView)
-			previewArea.End()
-		}
-		previewArea.Redraw()
+		preview.show(e.buildFunc)
 	}
 	browserAutomation.SetAutomationTextHandlers(func(title string) error {
 		for idx, e := range examples {

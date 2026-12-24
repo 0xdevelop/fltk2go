@@ -98,7 +98,7 @@ func BuildView(parent *view.UIView) view.Viewable {
 	}
 
 	// 添加表格到窗口
-	parent.Raw().(view.Container).Add(tv.Raw().Widget())
+	parent.AddSubview(tv)
 
 	// 设置数据源和代理
 	dataSource := &ServerTableDataSource{servers: servers.Servers}
