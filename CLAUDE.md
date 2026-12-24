@@ -10,7 +10,7 @@
 
 ## Development & Build Guidelines
 ### Examples (案例库)
-- 所有的分项案例都可以独立运行（如 `go run examples/button/main.go`）。
+- 所有的分项案例都可以独立运行（如 在 `examples/` 目录下 `go run ./counter/main.go`）。
 - `examples/main.go` 是所有分项案例的聚合体入口，运行它可以进入并分步演示所有子项。
 - 新增组件时，必须在 `examples/` 目录下添加独立示例，并将其注册到聚合体入口中。
 

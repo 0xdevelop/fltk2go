@@ -5,7 +5,7 @@ This document is a practical runbook for building, running, debugging, and valid
 ## Requirements
 
 - Go 1.26.10+, matching the `go` directive in `go.mod`.
-- A C/C++ toolchain for cgo: Xcode Command Line Tools on macOS, MSYS2 mingw64 on Windows, GCC with the X11 and OpenGL development packages on Linux. `./install_dev_tools.sh` installs the Windows and Linux dependencies.
+- A C/C++ toolchain for cgo: Xcode Command Line Tools on macOS, MSYS2 mingw64 on Windows (a UCRT based gcc cannot link the bundled libraries), GCC with the X11 and OpenGL development packages on Linux. `./install_dev_tools.sh` installs the Windows and Linux dependencies.
 - A platform with bundled static libraries: macOS arm64/amd64, Linux amd64, or Windows amd64.
 - A working desktop/display environment for native FLTK windows.
 - The repository's bundled FLTK bridge sources and generated static libraries.
