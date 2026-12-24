@@ -306,6 +306,24 @@ func runCMakeInstall(ctx *buildCtx) {
 // =======================
 // post install
 // =======================
+func normalizeIncludeLF() {
+	dir := filepath.Join("libs", "fltk", "include")
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		normalizeTextLF(path)
+		return nil
+	})
+	if err != nil {
+		fmt.Printf("Error normalizing shared headers, %v\n", err)
+		os.Exit(1)
+	}
+}
+
 func normalizeTextLF(path string) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -859,6 +877,7 @@ func buildStaticLibs(ctx *buildCtx) {
 	mustFileExist(filepath.Join(ctx.finalRoot, ctx.goos, ctx.outArch, "FL", "fl_config.h"))
 	mustFileExist(filepath.Join(ctx.finalRoot, ctx.goos, ctx.outArch, "libfltk.a"))
 
+	normalizeIncludeLF()
 	writeManifestForTarget(ctx, ctx.goos, ctx.outArch)
 }
 
@@ -875,6 +894,7 @@ func main() {
 		mergeDarwinUniversal(ctxUni)
 
 		// manifest + cgo
+		normalizeIncludeLF()
 		writeManifestForTarget(ctxUni, "darwin", "universal")
 		generateCgo(ctxUni)
 

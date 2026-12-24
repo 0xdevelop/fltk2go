@@ -23,8 +23,9 @@ type prebuildManifest struct {
 		GitRev string `json:"git_rev"`
 	} `json:"build"`
 	Artifacts struct {
-		Libs        []string `json:"libs"`
-		HasFlConfig bool     `json:"has_fl_config"`
+		Libs          []string `json:"libs"`
+		HasFlConfig   bool     `json:"has_fl_config"`
+		IncludeSHA256 string   `json:"include_sha256"`
 	} `json:"artifacts"`
 }
 
@@ -46,7 +47,7 @@ var prebuildTargets = []prebuildTarget{
 
 func main() {
 	if len(os.Args) < 2 {
-		fail("usage: check_prebuild.go platform <root> <goos> <arch> | bundle <dir> <source_sha>")
+		fail("usage: check_prebuild.go platform <root> <goos> <arch> | revisions <root>")
 	}
 	switch os.Args[1] {
 	case "platform":
@@ -55,42 +56,35 @@ func main() {
 		}
 		target := mustTarget(os.Args[3], os.Args[4])
 		checkPlatform(os.Args[2], target, true)
-	case "bundle":
-		if len(os.Args) != 4 {
-			fail("usage: check_prebuild.go bundle <dir> <source_sha>")
+	case "revisions":
+		if len(os.Args) != 3 {
+			fail("usage: check_prebuild.go revisions <root>")
 		}
-		checkBundle(os.Args[2], os.Args[3])
+		checkRevisions(os.Args[2])
 	default:
 		fail("unknown command: " + os.Args[1])
 	}
 }
 
-func checkBundle(dir, sourceSHA string) {
-	raw, err := os.ReadFile(filepath.Join(dir, "SOURCE_SHA"))
-	if err != nil {
-		fail("missing SOURCE_SHA")
-	}
-	if strings.TrimSpace(string(raw)) != sourceSHA {
-		fail("bundle source sha mismatch")
-	}
-	includeDir := filepath.Join(dir, "libs", "fltk", "include")
+func checkRevisions(root string) {
+	includeDir := filepath.Join(root, "libs", "fltk", "include")
 	if !isDir(includeDir) {
-		fail("bundle missing shared headers")
+		fail("missing shared headers")
 	}
 	entries, err := os.ReadDir(includeDir)
 	if err != nil || len(entries) == 0 {
-		fail("bundle shared headers are empty")
+		fail("shared headers are empty")
 	}
 	rev := ""
 	for _, target := range prebuildTargets {
-		thisRev := checkPlatform(dir, target, false)
+		thisRev := checkPlatform(root, target, false)
 		if rev == "" {
 			rev = thisRev
 		} else if rev != thisRev {
 			fail("fltk git_rev differs for " + target.goos + "/" + target.arch)
 		}
 	}
-	fmt.Println("bundle ok")
+	fmt.Println("revisions ok")
 }
 
 func checkPlatform(root string, target prebuildTarget, checkArch bool) string {
@@ -112,6 +106,12 @@ func checkPlatform(root string, target prebuildTarget, checkArch bool) string {
 	}
 	if manifest.Build.GitRev == "" {
 		fail("empty fltk git_rev for " + target.goos + "/" + target.arch)
+	}
+	if manifest.Artifacts.IncludeSHA256 == "" {
+		fail("missing include_sha256 for " + target.goos + "/" + target.arch)
+	}
+	if manifest.Artifacts.IncludeSHA256 != hashSharedInclude(root) {
+		fail("include_sha256 differs for " + target.goos + "/" + target.arch)
 	}
 	if !manifest.Artifacts.HasFlConfig {
 		fail("manifest missing fl_config for " + target.goos + "/" + target.arch)

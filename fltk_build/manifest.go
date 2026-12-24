@@ -28,8 +28,9 @@ type fltk2goManifest struct {
 		GitRev    string `json:"git_rev"`
 	} `json:"build"`
 	Artifacts struct {
-		Libs        []string `json:"libs"`
-		HasFlConfig bool     `json:"has_fl_config"`
+		Libs          []string `json:"libs"`
+		HasFlConfig   bool     `json:"has_fl_config"`
+		IncludeSHA256 string   `json:"include_sha256"`
 	} `json:"artifacts"`
 }
 
@@ -104,6 +105,7 @@ func writeManifestForTarget(ctx *buildCtx, outGOOS, outArch string) {
 
 	m.Artifacts.Libs = libs
 	m.Artifacts.HasFlConfig = hasCfg
+	m.Artifacts.IncludeSHA256 = hashSharedInclude(".")
 
 	b, err := json.MarshalIndent(&m, "", "  ")
 	if err != nil {

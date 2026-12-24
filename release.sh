@@ -10,9 +10,9 @@ RELEASE_WORKFLOW="release.yml"
 SOURCE_SHA=""
 REQUEST_ID=""
 RUN_ID=""
-BACKUP_DIR=""
-OVERLAID=0
-COMMITTED=0
+FINAL_SHA=""
+AUTHOR_NAME=""
+AUTHOR_EMAIL=""
 
 fail() {
     echo "[err] $*" >&2
@@ -23,44 +23,6 @@ need_cmd() {
     command -v "$1" >/dev/null 2>&1 || fail "missing command: $1"
 }
 
-restore_overlay() {
-    if [ "$OVERLAID" -ne 1 ] || [ "$COMMITTED" -eq 1 ]; then
-        return 0
-    fi
-    if [ -z "$BACKUP_DIR" ] || [ ! -d "$BACKUP_DIR" ]; then
-        return 0
-    fi
-    echo "[release] restore libs after failed overlay"
-    rm -rf libs/fltk/include libs/fltk/darwin/universal libs/fltk/windows/amd64 libs/fltk/linux/amd64 libs/fltk/linux/arm64
-    mkdir -p libs/fltk/darwin libs/fltk/windows libs/fltk/linux
-    if [ -d "$BACKUP_DIR/include" ]; then
-        cp -R "$BACKUP_DIR/include" libs/fltk/include
-    fi
-    if [ -d "$BACKUP_DIR/darwin-universal" ]; then
-        cp -R "$BACKUP_DIR/darwin-universal" libs/fltk/darwin/universal
-    fi
-    if [ -d "$BACKUP_DIR/windows-amd64" ]; then
-        cp -R "$BACKUP_DIR/windows-amd64" libs/fltk/windows/amd64
-    fi
-    if [ -d "$BACKUP_DIR/linux-amd64" ]; then
-        cp -R "$BACKUP_DIR/linux-amd64" libs/fltk/linux/amd64
-    fi
-    if [ -d "$BACKUP_DIR/linux-arm64" ]; then
-        cp -R "$BACKUP_DIR/linux-arm64" libs/fltk/linux/arm64
-    fi
-    for cgo in cgo_darwin_universal.go cgo_windows_amd64.go cgo_linux_amd64.go cgo_linux_arm64.go; do
-        if [ -f "$BACKUP_DIR/$cgo" ]; then
-            cp "$BACKUP_DIR/$cgo" "fltk_bridge/$cgo"
-        elif [ "$cgo" = "cgo_linux_arm64.go" ]; then
-            rm -f "fltk_bridge/$cgo"
-        fi
-    done
-    git restore --staged -- libs/fltk/include libs/fltk/darwin/universal libs/fltk/windows/amd64 libs/fltk/linux/amd64 libs/fltk/linux/arm64 fltk_bridge/cgo_darwin_universal.go fltk_bridge/cgo_windows_amd64.go fltk_bridge/cgo_linux_amd64.go fltk_bridge/cgo_linux_arm64.go || true
-    OVERLAID=0
-}
-
-trap restore_overlay EXIT
-
 require_clean_main() {
     local branch
     branch="$(git rev-parse --abbrev-ref HEAD)"
@@ -69,6 +31,13 @@ require_clean_main() {
     git fetch origin main
     SOURCE_SHA="$(git rev-parse HEAD)"
     [ "$SOURCE_SHA" = "$(git rev-parse origin/main)" ] || fail "local main is not origin/main"
+}
+
+require_author() {
+    AUTHOR_NAME="$(git config --get user.name || true)"
+    AUTHOR_EMAIL="$(git config --get user.email || true)"
+    [ -n "$AUTHOR_NAME" ] || fail "git user.name is required"
+    [ -n "$AUTHOR_EMAIL" ] || fail "git user.email is required"
 }
 
 find_prebuild_run() {
@@ -91,19 +60,6 @@ wait_run() {
     gh run watch "$run_id" --exit-status
 }
 
-require_bundle() {
-    local bundle="$1"
-    go run ./fltk_build/check_prebuild.go bundle "$bundle" "$SOURCE_SHA"
-}
-
-require_unchanged_main() {
-    [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || fail "release requires branch main"
-    [ "$(git rev-parse HEAD)" = "$SOURCE_SHA" ] || fail "local main moved during prebuild"
-    git fetch origin main
-    [ "$(git rev-parse origin/main)" = "$SOURCE_SHA" ] || fail "origin/main moved during prebuild"
-    [ -z "$(git status --porcelain)" ] || fail "worktree changed during prebuild"
-}
-
 require_previous_tag() {
     local tag
     tag="$(./git_tag.sh -get_pre_del_tag_name | awk '{print $NF}')"
@@ -118,49 +74,74 @@ require_previous_tag() {
     git fetch origin "refs/tags/${tag}:refs/tags/${tag}" || fail "local tag ${tag} is missing; git_tag.sh deletes it after push"
 }
 
-overlay_bundle() {
-    local bundle="$1"
-    BACKUP_DIR="$ROOT/tmp/release-${REQUEST_ID}/backup"
-    mkdir -p "$BACKUP_DIR"
-    [ -d libs/fltk/include ] && cp -R libs/fltk/include "$BACKUP_DIR/include"
-    [ -d libs/fltk/darwin/universal ] && cp -R libs/fltk/darwin/universal "$BACKUP_DIR/darwin-universal"
-    [ -d libs/fltk/windows/amd64 ] && cp -R libs/fltk/windows/amd64 "$BACKUP_DIR/windows-amd64"
-    [ -d libs/fltk/linux/amd64 ] && cp -R libs/fltk/linux/amd64 "$BACKUP_DIR/linux-amd64"
-    [ -d libs/fltk/linux/arm64 ] && cp -R libs/fltk/linux/arm64 "$BACKUP_DIR/linux-arm64"
-    for cgo in cgo_darwin_universal.go cgo_windows_amd64.go cgo_linux_amd64.go cgo_linux_arm64.go; do
-        if [ -f "fltk_bridge/$cgo" ]; then
-            cp "fltk_bridge/$cgo" "$BACKUP_DIR/$cgo"
-        fi
-    done
-
-    OVERLAID=1
-    rm -rf libs/fltk/include libs/fltk/darwin/universal libs/fltk/windows/amd64 libs/fltk/linux/amd64 libs/fltk/linux/arm64
-    mkdir -p libs/fltk/darwin libs/fltk/windows libs/fltk/linux
-    cp -R "$bundle/libs/fltk/include" libs/fltk/include
-    cp -R "$bundle/libs/fltk/darwin/universal" libs/fltk/darwin/universal
-    cp -R "$bundle/libs/fltk/windows/amd64" libs/fltk/windows/amd64
-    cp -R "$bundle/libs/fltk/linux/amd64" libs/fltk/linux/amd64
-    cp -R "$bundle/libs/fltk/linux/arm64" libs/fltk/linux/arm64
-    cp "$bundle/fltk_bridge/cgo_darwin_universal.go" fltk_bridge/cgo_darwin_universal.go
-    cp "$bundle/fltk_bridge/cgo_windows_amd64.go" fltk_bridge/cgo_windows_amd64.go
-    cp "$bundle/fltk_bridge/cgo_linux_amd64.go" fltk_bridge/cgo_linux_amd64.go
-    cp "$bundle/fltk_bridge/cgo_linux_arm64.go" fltk_bridge/cgo_linux_arm64.go
+require_only_fltk_paths() {
+    local path
+    local allowed='^(libs/fltk/include/|libs/fltk/darwin/universal/|libs/fltk/windows/amd64/|libs/fltk/linux/amd64/|libs/fltk/linux/arm64/|fltk_bridge/cgo_darwin_universal\.go$|fltk_bridge/cgo_windows_amd64\.go$|fltk_bridge/cgo_linux_amd64\.go$|fltk_bridge/cgo_linux_arm64\.go$)'
+    while IFS= read -r path; do
+        [ -n "$path" ] || continue
+        printf '%s\n' "$path" | grep -Eq "$allowed" || fail "unexpected path between source and main: $path"
+    done < <(git diff --no-renames --name-only "$SOURCE_SHA" "$FINAL_SHA")
 }
 
-commit_and_push_libs() {
-    git add libs/fltk/include libs/fltk/darwin/universal libs/fltk/windows/amd64 libs/fltk/linux/amd64 libs/fltk/linux/arm64 fltk_bridge/cgo_darwin_universal.go fltk_bridge/cgo_windows_amd64.go fltk_bridge/cgo_linux_amd64.go fltk_bridge/cgo_linux_arm64.go
-    if git diff --cached --quiet; then
-        echo "[release] fltk artifacts unchanged"
-        OVERLAID=0
-        return 0
-    fi
-    git commit -m "build(fltk): 发版前覆盖各平台 FLTK 静态库"
-    COMMITTED=1
-    OVERLAID=0
-    if git log -1 --format=%B | grep -E 'Co-authored-by:|Signed-off-by:' >/dev/null; then
-        fail "commit message contains a trailer"
-    fi
-    git push origin main
+require_committed_libs() {
+    go run ./fltk_build/check_prebuild.go ./fltk_build/include_hash.go revisions .
+}
+
+require_verified_sha() {
+    local names
+    local sha=""
+    local name
+    local platform
+    local this
+    local seen_darwin=0
+    local seen_windows=0
+    local seen_linux_amd64=0
+    local seen_linux_arm64=0
+    names="$(gh run view "$RUN_ID" --json jobs --jq '.jobs[] | select(.conclusion == "success") | .name')"
+    while IFS= read -r name; do
+        case "$name" in
+            verify\ * )
+                platform="${name#verify }"
+                platform="${platform% *}"
+                this="${name##* }"
+                printf '%s\n' "$this" | grep -Eq '^[0-9a-f]{40}$' || fail "verified sha is not a commit id: ${name}"
+                case "$platform" in
+                    darwin-universal)
+                        [ "$seen_darwin" -eq 0 ] || fail "duplicate verify job for darwin-universal"
+                        seen_darwin=1
+                        ;;
+                    windows-amd64)
+                        [ "$seen_windows" -eq 0 ] || fail "duplicate verify job for windows-amd64"
+                        seen_windows=1
+                        ;;
+                    linux-amd64)
+                        [ "$seen_linux_amd64" -eq 0 ] || fail "duplicate verify job for linux-amd64"
+                        seen_linux_amd64=1
+                        ;;
+                    linux-arm64)
+                        [ "$seen_linux_arm64" -eq 0 ] || fail "duplicate verify job for linux-arm64"
+                        seen_linux_arm64=1
+                        ;;
+                    *)
+                        fail "unexpected verify job: ${name}"
+                        ;;
+                esac
+                if [ -z "$sha" ]; then
+                    sha="$this"
+                elif [ "$sha" != "$this" ]; then
+                    fail "verify jobs did not use the same commit"
+                fi
+                ;;
+        esac
+    done <<< "$names"
+    [ "$seen_darwin" -eq 1 ] && [ "$seen_windows" -eq 1 ] && [ "$seen_linux_amd64" -eq 1 ] && [ "$seen_linux_arm64" -eq 1 ] || fail "verify jobs are incomplete"
+    FINAL_SHA="$sha"
+}
+
+require_local_unchanged() {
+    [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || fail "release requires branch main"
+    [ -z "$(git status --porcelain)" ] || fail "worktree is not clean"
+    [ "$(git rev-parse HEAD)" = "$SOURCE_SHA" ] || fail "local main moved during prebuild"
 }
 
 find_release_run() {
@@ -186,32 +167,37 @@ need_cmd go
 
 gh auth status >/dev/null
 require_clean_main
+require_author
 
 REQUEST_ID="$(date -u +%Y%m%d%H%M%S)-$$"
-WORKDIR="$ROOT/tmp/release-${REQUEST_ID}"
-mkdir -p "$WORKDIR"
 
 echo "[release] source ${SOURCE_SHA}"
 echo "[release] request ${REQUEST_ID}"
 
-gh workflow run "$WORKFLOW" --ref main -f "source_sha=${SOURCE_SHA}" -f "request_id=${REQUEST_ID}"
+gh workflow run "$WORKFLOW" --ref main -f "source_sha=${SOURCE_SHA}" -f "request_id=${REQUEST_ID}" -f "author_name=${AUTHOR_NAME}" -f "author_email=${AUTHOR_EMAIL}"
 find_prebuild_run
 echo "[release] prebuild run ${RUN_ID}"
 wait_run "$RUN_ID"
 
-require_unchanged_main
-gh run download "$RUN_ID" -n fltk-prebuild-bundle -D "$WORKDIR/bundle"
-require_bundle "$WORKDIR/bundle"
-require_unchanged_main
-
-overlay_bundle "$WORKDIR/bundle"
-commit_and_push_libs
+require_verified_sha
+require_local_unchanged
+git fetch origin "$FINAL_SHA"
+git merge-base --is-ancestor "$SOURCE_SHA" "$FINAL_SHA" || fail "prebuild commits are not based on ${SOURCE_SHA}"
+require_only_fltk_paths
+git fetch origin main
+[ "$(git rev-parse origin/main)" = "$FINAL_SHA" ] || fail "origin/main moved after verify"
+git merge --ff-only "$FINAL_SHA"
+[ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || fail "release requires branch main after prebuild"
+[ -z "$(git status --porcelain)" ] || fail "worktree is not clean after prebuild"
+[ "$(git rev-parse HEAD)" = "$FINAL_SHA" ] || fail "local main is not the verified commit"
+require_committed_libs
+require_previous_tag
 
 git fetch origin main
 [ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || fail "release requires branch main before git_tag.sh"
 [ -z "$(git status --porcelain)" ] || fail "worktree is not clean before git_tag.sh"
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "local main is not origin/main before git_tag.sh"
-require_previous_tag
+[ "$(git rev-parse HEAD)" = "$FINAL_SHA" ] || fail "local main is not the verified commit before git_tag.sh"
+[ "$(git rev-parse origin/main)" = "$FINAL_SHA" ] || fail "origin/main moved after prebuild"
 
 ./git_tag.sh
 
@@ -223,5 +209,4 @@ echo "[release] tag ${TAG} ${TAG_SHA}"
 RELEASE_RUN="$(find_release_run "$TAG" "$TAG_SHA")"
 echo "[release] release run ${RELEASE_RUN}"
 wait_run "$RELEASE_RUN"
-rm -rf "$WORKDIR"
 echo "[release] completed ${TAG}"

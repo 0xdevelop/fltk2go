@@ -139,7 +139,7 @@ go run ./counter/main.go      # 单个示例，可在 IDE 里断点调试
 
 产物落在 `libs/<库名>/<系统>/<架构>/`，每份带一个清单文件，记录上游版本与构建信息。
 
-发版跑 `./release.sh`。它先触发线上 `FLTK_Prebuild`，等 Darwin、Windows amd64、Linux amd64、Linux arm64 都编完并核对后，覆盖 `libs/fltk` 下对应平台目录、共享头文件和 `fltk_bridge` 的 cgo 文件，再调用现有的 `./git_tag.sh`。`git_tag.sh` 本身不改。
+发版跑 `./release.sh`。它先触发线上 `FLTK_Prebuild`。各平台编完后，直接把该平台的 `libs/fltk` 目录、共享头文件和对应 cgo 提交并推到 `main`。四端都推完、钉住同一个提交并核对后，再调用现有的 `./git_tag.sh`。`git_tag.sh` 本身不改。
 
 ---
 
