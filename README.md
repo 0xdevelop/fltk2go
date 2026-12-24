@@ -186,17 +186,34 @@ go run ./counter/main.go      # 单个示例，可在 IDE 里断点调试
 
 ---
 
-## TypeScript 支持边界
+## TypeScript 声明界面
 
-TypeScript 目前是三块各自独立的实验，没有接成一条能跑应用的链路。运行应用用上面的 Go 入口。
+界面可以用 TypeScript 声明，构建期翻译成调用 uikit 的普通 Go 代码。运行时没有脚本引擎，发布的程序里也没有 TypeScript。开发机需要 [bun](https://bun.sh)，只使用已生成代码的人不需要。
 
-运行时走解释器，还是构建期把声明翻译成 Go，两条都没有最终拍板。在拍板之前，三块保持现状，不合并，也不互相接线。
+```shell
+# 写出声明库，供编辑器补全和声明文件引用
+go run github.com/0xdevelop/fltk2go/cmd/uikit_generate -install ui/fltk2go
+```
 
-| 层 | 今天能做 | 今天不能做 |
-|---|---|---|
-| 生成器 `ts_view` → `uikit_declaration` → `uikit_generator` | 构建期把一个窗口的 `label`、`button` 声明翻译成普通的 uikit 调用。事件写成 Go 方法名，缺方法在 Go 编译期失败 | 没有面向应用的 CLI。不接受 `label`、`button` 以外的控件 |
-| 控件目录 `uikit_catalog` | 描述 12 个控件：`label`、`button`、`textField`、`checkbox`、`toggle`、`slider`、`progress`、`dropdown`、`textView`、`group`、`scrollView`、`stackView`。一致性测试核对构造函数、setter、事件方法是否还在 | 没有被生成链或运行时引用。描述了不等于能生成，也不等于能在脚本里用 |
-| QuickJS 桥 `quickjs_bridge` | 在 macOS 上求值、编译字节码、注册宿主函数、建句柄类和句柄对象。句柄槽里存的是整数编号，不是指针 | `js_host`、`js_uikit` 这两个包不存在。Linux、Windows 默认不编译，需先 `./build_libs.sh quickjs-ng`，再用 `-tags fltk2go_quickjs` 打开，且这两端还没有跑通 |
+```ts
+// ui/settings.ts
+import { button, slider, window } from "./fltk2go/index.ts";
+
+export default window({ id: "settings", title: "Settings", width: 400, height: 200 }, [
+  slider({ id: "volume", x: 24, y: 24, width: 320, height: 24, maximumValue: 100, onChange: "VolumeChanged" }),
+  button({ id: "save", x: 24, y: 72, width: 120, height: 36, title: "Save", variant: "primary", onTap: "Save" }),
+]);
+```
+
+```shell
+go run github.com/0xdevelop/fltk2go/cmd/uikit_generate -package ui -out ui/settings.go ui/settings.ts
+```
+
+生成的代码包含 `BuildSettings(parent, handlers)`、每个控件的字段，以及接口 `SettingsHandlers`。事件由 Go 方法实现，缺少方法或参数不对时编译失败。坐标都相对窗口左上角，放在容器里的控件也一样。完整示例见 `examples/declarative`。
+
+可用的控件、属性和事件由 `uikit_catalog` 统一定义，目前有 `label`、`button`、`textField`、`checkbox`、`toggle`、`slider`、`progress`、`dropdown`、`textView`、`group`、`scrollView`、`stackView`。增加控件时只改这个目录，再运行 `go generate ./ts_view`。
+
+在运行时执行脚本仍是实验。`quickjs_bridge` 目前能在 macOS 上求值、编译字节码和注册宿主函数，还没有接到 uikit。Linux、Windows 默认不编译它，需先运行 `./build_libs.sh quickjs-ng`，再加 `-tags fltk2go_quickjs`，这两个平台也还没有跑通。
 
 依赖管理与打包只支持 bun，不支持 npm、yarn、pnpm，也不需要 Node.js 运行时。依赖浏览器 API 的代码（`document`、DOM、React/Vue 的渲染部分）不能用，二进制里没有浏览器。渲染、布局、动画、逐帧计算留在原生侧。
 

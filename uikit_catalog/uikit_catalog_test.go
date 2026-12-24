@@ -24,6 +24,14 @@ func TestCatalogMatchesUIKitSource(t *testing.T) {
 				if prop.Setter == "" {
 					continue
 				}
+				if prop.Type == ValueEnum {
+					// 枚举值的类型由生成器的编译测试核对。
+					if len(prop.Choices) == 0 {
+						t.Errorf("enum %q has no choices", prop.Name)
+					}
+					assertMethod(t, pkg, control.GoType, prop.Setter, []string{""})
+					continue
+				}
 				assertMethod(t, pkg, control.GoType, prop.Setter, []string{prop.Type.GoType()})
 			}
 

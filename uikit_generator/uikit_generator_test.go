@@ -193,7 +193,7 @@ func TestInvalidGoPackageIsRejected(t *testing.T) {
 
 func TestUnsupportedKindIsRejected(t *testing.T) {
 	document := documentWithLabelFrame(uikit_declaration.Frame{})
-	document.Window.Children[0].Kind = "slider"
+	document.Window.Children[0].Kind = "hologram"
 
 	_, err := Generate(Options{Document: document, GoPackage: "p", SourcePath: "t.ts"})
 	if err == nil || !strings.Contains(err.Error(), "unsupported kind") {
@@ -218,7 +218,7 @@ func TestHandlerNameMustBeExportedIdentifier(t *testing.T) {
 		Window: uikit_declaration.Window{
 			ID: "w", Title: "t", Width: 100, Height: 100,
 			Children: []uikit_declaration.Node{{
-				Kind:  uikit_declaration.KindButton,
+				Kind:  "button",
 				ID:    "ok",
 				Props: json.RawMessage(`{"frame":{"x":0,"y":0,"width":1,"height":1},"title":"ok","onTap":"increment counter"}`),
 			}},
@@ -232,7 +232,7 @@ func TestHandlerNameMustBeExportedIdentifier(t *testing.T) {
 }
 
 func documentWithLabelFrame(frame uikit_declaration.Frame) uikit_declaration.Document {
-	props, err := json.Marshal(uikit_declaration.LabelProps{Frame: frame, Text: "text"})
+	props, err := json.Marshal(map[string]any{"frame": frame, "text": "text"})
 	if err != nil {
 		panic(err)
 	}
@@ -242,7 +242,7 @@ func documentWithLabelFrame(frame uikit_declaration.Frame) uikit_declaration.Doc
 		Window: uikit_declaration.Window{
 			ID: "sample", Title: "sample", Width: 100, Height: 100,
 			Children: []uikit_declaration.Node{{
-				Kind:  uikit_declaration.KindLabel,
+				Kind:  "label",
 				ID:    "sample.title",
 				Props: props,
 			}},

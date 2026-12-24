@@ -28,6 +28,13 @@ func DefaultLabelStyle() LabelStyle {
 	}
 }
 
+// Alignments for SetAlignment. The text stays inside the label.
+var (
+	AlignLeft   = fltk_bridge.ALIGN_LEFT | fltk_bridge.ALIGN_INSIDE | fltk_bridge.ALIGN_CLIP
+	AlignCenter = fltk_bridge.ALIGN_CENTER | fltk_bridge.ALIGN_INSIDE | fltk_bridge.ALIGN_CLIP
+	AlignRight  = fltk_bridge.ALIGN_RIGHT | fltk_bridge.ALIGN_INSIDE | fltk_bridge.ALIGN_CLIP
+)
+
 // TextRole is the place of a text in the visual hierarchy.
 type TextRole int
 

@@ -7,18 +7,17 @@
 // 生成器写出调用那一行，取整方式固定为四舍五入。
 package uikit_declaration
 
-import "encoding/json"
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+)
 
 // FormatVersion 是文档结构的版本号，TS 侧与生成器必须一致。
 const FormatVersion = 1
 
-// Kind 是控件种类，取值与 TS 侧的声明函数名一一对应。
+// Kind 是控件种类，取值见 uikit_catalog.Controls，与 TS 侧的声明函数名一一对应。
 type Kind string
-
-const (
-	KindLabel  Kind = "label"
-	KindButton Kind = "button"
-)
 
 // Document 是一份界面声明，当前一份文档对应一个窗口。
 type Document struct {
@@ -35,11 +34,14 @@ type Window struct {
 	Children []Node  `json:"children"`
 }
 
-// Node 是一个控件声明。Props 的形状由 Kind 决定，由生成器按种类严格解码。
+// Node 是一个控件声明。Props 含 frame 和 uikit_catalog 中该控件的属性、事件，
+// 由生成器按目录严格核对。事件的值是处理函数名。
 type Node struct {
 	Kind  Kind            `json:"kind"`
 	ID    string          `json:"id"`
 	Props json.RawMessage `json:"props"`
+	// Children 是子控件，只有容器可以有。坐标与窗口里其他控件一样，相对窗口左上角。
+	Children []Node `json:"children,omitempty"`
 }
 
 // Frame 是控件的位置与尺寸，单位是像素。
@@ -50,19 +52,13 @@ type Frame struct {
 	Height float64 `json:"height"`
 }
 
-// LabelProps 是 label 的属性。
-type LabelProps struct {
-	Frame     Frame    `json:"frame"`
-	Text      string   `json:"text"`
-	FontSize  *float64 `json:"fontSize,omitempty"`
-	TextColor *uint32  `json:"textColor,omitempty"` // 0xRRGGBB
-}
-
-// ButtonProps 是 button 的属性。
-// OnTap 是处理函数名，生成器据此产出 Go 接口方法，处理函数由业务用 Go 实现。
-type ButtonProps struct {
-	Frame           Frame   `json:"frame"`
-	Title           string  `json:"title"`
-	BackgroundColor *uint32 `json:"backgroundColor,omitempty"` // 0xRRGGBB
-	OnTap           string  `json:"onTap,omitempty"`
+// Parse 解析声明文档。结构里没有的字段会报错，避免写错的名字被悄悄忽略。
+func Parse(data []byte) (Document, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	var document Document
+	if err := decoder.Decode(&document); err != nil {
+		return Document{}, fmt.Errorf("uikit_declaration: %w", err)
+	}
+	return document, nil
 }

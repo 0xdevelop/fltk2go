@@ -15,6 +15,7 @@ import (
 	example_closabletabs "examples/closabletabs"
 	example_comprehensive "examples/comprehensive"
 	example_counter "examples/counter"
+	example_declarative "examples/declarative"
 	example_desktop "examples/desktop"
 	example_input "examples/input"
 	example_loginview "examples/loginview"
@@ -53,6 +54,17 @@ var examples = []example{
 		note:      "在预览里切换会改变整个窗口。",
 		dir:       "./theme",
 		buildFunc: example_theme.BuildView,
+	},
+	{
+		title:   "Declarative UI",
+		summary: "用 TypeScript 声明界面，构建期生成普通 Go 代码。",
+		points: []string{
+			"界面写在 ui/settings.ts，运行时没有脚本",
+			"cmd/uikit_generate 生成 ui/settings.go",
+			"事件由 Go 方法实现，缺少或写错在编译期失败",
+		},
+		dir:       "./declarative",
+		buildFunc: example_declarative.BuildView,
 	},
 	{
 		title:   "Desktop Services",

@@ -61,6 +61,52 @@ export interface ViewHandle {
 	return buf.String()
 }
 
+// EmitDeclarationModule 产出 ts_view/controls.ts：构建期声明用的控件函数。
+// 这些函数只构造数据。事件的值是 Go 处理函数名，不是 TS 函数。
+func EmitDeclarationModule() string {
+	var buf strings.Builder
+
+	buf.WriteString(TypeScriptHeader)
+	buf.WriteString(`
+import { node, type Color, type Frame, type ViewNode } from "./node.ts";
+`)
+	for _, control := range Controls {
+		name := optionsTypeName(control)
+		fmt.Fprintf(&buf, "\nexport interface %s extends Frame {\n", name)
+		buf.WriteString("  /** 生成的 Go 结构体字段名由它推导，同一窗口内必须唯一。 */\n  id: string;\n")
+		for _, prop := range control.Props {
+			optional, tsType := "?", prop.TypeScriptType()
+			if prop.Required {
+				optional = ""
+			}
+			if prop.Type == ValueColor {
+				tsType = "Color"
+			}
+			fmt.Fprintf(&buf, "  %s%s: %s;\n", prop.Name, optional, tsType)
+		}
+		for _, event := range control.Events {
+			fmt.Fprintf(&buf, "  /** Go 处理函数名，参数：(%s)。 */\n  %s?: string;\n", emitGoParams(event), event.Name)
+		}
+		buf.WriteString("}\n\n")
+		if control.Container {
+			fmt.Fprintf(&buf, "export function %s(options: %s, children: ViewNode[] = []): ViewNode {\n  return node(%q, options, children);\n}\n",
+				control.Kind, name, control.Kind)
+		} else {
+			fmt.Fprintf(&buf, "export function %s(options: %s): ViewNode {\n  return node(%q, options);\n}\n",
+				control.Kind, name, control.Kind)
+		}
+	}
+	return buf.String()
+}
+
+func emitGoParams(event Event) string {
+	params := make([]string, len(event.Args))
+	for i, arg := range event.Args {
+		params[i] = arg.Name + " " + arg.Type.GoType()
+	}
+	return strings.Join(params, ", ")
+}
+
 func emitControlOptions(control Control) string {
 	var buf strings.Builder
 
@@ -72,7 +118,7 @@ func emitControlOptions(control Control) string {
 		if prop.Required {
 			optional = ""
 		}
-		fmt.Fprintf(&buf, "  %s%s: %s;\n", prop.Name, optional, prop.Type.TypeScriptType())
+		fmt.Fprintf(&buf, "  %s%s: %s;\n", prop.Name, optional, prop.TypeScriptType())
 	}
 
 	for _, event := range control.Events {
