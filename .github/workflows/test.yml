@@ -1,0 +1,51 @@
+name: Test
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: Install GUI libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox build-essential libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxfixes-dev libxcursor-dev libxft-dev libxrender-dev libfontconfig1-dev
+      - name: Vet
+        run: go vet ./... && cd examples && go vet ./...
+      - name: Test
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            run=(xvfb-run -a -s "-screen 0 1280x1024x24")
+          else
+            run=()
+          fi
+          "${run[@]}" go test -count=1 ./...
+          cd examples && "${run[@]}" go test -count=1 ./...
