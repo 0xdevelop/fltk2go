@@ -3,13 +3,18 @@
 package automation
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -81,6 +86,7 @@ func StartDebugServer(cfg Config) (*Server, error) {
 	mux.HandleFunc("/debug/automation/snapshot", s.handleSnapshot)
 	mux.HandleFunc("/debug/automation/click", s.handleClick)
 	mux.HandleFunc("/debug/automation/set_text", s.handleSetText)
+	mux.HandleFunc("/debug/automation/screenshot", s.handleScreenshot)
 	mux.HandleFunc("/mcp", s.handleMCP)
 	s.httpServer = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() { _ = s.httpServer.Serve(ln) }()
@@ -165,6 +171,38 @@ func (s *Server) handleSetText(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, ActionResponse{OK: true})
 }
 
+// handleScreenshot renders one control, or the whole window that contains it
+// when window=true. The UI thread only captures; encoding runs here.
+func (s *Server) handleScreenshot(w http.ResponseWriter, r *http.Request) {
+	if !allowMethod(w, r, http.MethodGet) {
+		return
+	}
+	id := r.URL.Query().Get("id")
+	window, _ := strconv.ParseBool(r.URL.Query().Get("window"))
+	data, err := s.screenshot(r.Context(), id, window)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, ActionResponse{OK: false, Error: automationError(err, id)})
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
+}
+
+func (s *Server) screenshot(ctx context.Context, id string, window bool) ([]byte, error) {
+	img, err := runOnUIThread(ctx, s, func() (*image.NRGBA, error) {
+		return view.AutomationScreenshot(id, window)
+	})
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
 type rpcRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      any             `json:"id,omitempty"`
@@ -242,6 +280,14 @@ func toolsList() []map[string]any {
 			}),
 		},
 		{
+			"name":        "fltk_screenshot",
+			"description": "Render a control, or the window that contains it, as a PNG. Works while the window is covered and needs no screen recording permission.",
+			"inputSchema": objectSchema([]string{"id"}, map[string]any{
+				"id":     map[string]any{"type": "string", "description": "Stable automation id of the control"},
+				"window": map[string]any{"type": "boolean", "description": "Render the whole window that contains the control", "default": false},
+			}),
+		},
+		{
 			"name":        "fltk_wait",
 			"description": "Wait until an automation id is registered. This waits for registry presence, not full visual stability.",
 			"inputSchema": objectSchema([]string{"id"}, map[string]any{
@@ -304,6 +350,22 @@ func (s *Server) callTool(ctx context.Context, raw json.RawMessage) map[string]a
 			return toolError(err, args.ID)
 		}
 		return toolOK(ActionResponse{OK: true})
+	case "fltk_screenshot":
+		var args struct {
+			ID     string `json:"id"`
+			Window bool   `json:"window"`
+		}
+		if err := json.Unmarshal(req.Arguments, &args); err != nil {
+			return toolError(err, "")
+		}
+		data, err := s.screenshot(ctx, args.ID, args.Window)
+		if err != nil {
+			return toolError(err, args.ID)
+		}
+		return map[string]any{
+			"content": []map[string]any{{"type": "image", "mimeType": "image/png", "data": base64.StdEncoding.EncodeToString(data)}},
+			"isError": false,
+		}
 	case "fltk_wait":
 		var args struct {
 			ID        string `json:"id"`
@@ -409,6 +471,8 @@ func automationError(err error, id string) *AutomationError {
 		code = "node_not_found"
 	case errors.Is(err, view.ErrAutomationActionUnsupported):
 		code = "action_unsupported"
+	case errors.Is(err, fltk_bridge.ErrCaptureFailed), errors.Is(err, fltk_bridge.ErrDestroyed):
+		code = "capture_failed"
 	case errors.Is(err, context.Canceled):
 		code = "request_canceled"
 	case errors.Is(err, context.DeadlineExceeded):
