@@ -3,9 +3,15 @@ package fltk_bridge
 import (
 	"errors"
 	"testing"
+
+	"github.com/0xdevelop/fltk2go/internal/guitest"
 )
 
 func TestTextEditorCursorColorRoundTrips(t *testing.T) {
+	guitest.Run(t, testTextEditorCursorColorRoundTrips)
+}
+
+func testTextEditorCursorColorRoundTrips(t *testing.T) {
 	editor := NewTextEditor(0, 0, 240, 80)
 	want := ColorFromRgb(78, 90, 123)
 	editor.SetCursorColor(want)
@@ -14,7 +20,9 @@ func TestTextEditorCursorColorRoundTrips(t *testing.T) {
 	}
 }
 
-func TestPanicWhenTestBufferIsMissing(t *testing.T) {
+func TestPanicWhenTestBufferIsMissing(t *testing.T) { guitest.Run(t, testPanicWhenTestBufferIsMissing) }
+
+func testPanicWhenTestBufferIsMissing(t *testing.T) {
 	win := NewWindow(400, 400)
 	textEditor := NewTextEditor(2, 2, 300, 300, "")
 	win.End()

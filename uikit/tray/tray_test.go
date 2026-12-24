@@ -5,10 +5,10 @@ import (
 	"image"
 	"image/color"
 	"image/png"
-	"runtime"
 	"testing"
 
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
+	"github.com/0xdevelop/fltk2go/internal/guitest"
 	"github.com/0xdevelop/fltk2go/uikit/menubar"
 )
 
@@ -22,8 +22,10 @@ func TestNewUISystemTrayRejectsInvalidIcon(t *testing.T) {
 }
 
 func TestUISystemTrayCloseIsIdempotent(t *testing.T) {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
+	guitest.Run(t, testUISystemTrayCloseIsIdempotent)
+}
+
+func testUISystemTrayCloseIsIdempotent(t *testing.T) {
 	tray, err := NewUISystemTray(testIconPNG(t))
 	if err != nil {
 		t.Skipf("system tray unavailable: %v", err)
