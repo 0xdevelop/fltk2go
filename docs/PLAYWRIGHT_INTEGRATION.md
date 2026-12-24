@@ -57,7 +57,6 @@ Terminal 1:
 cd examples
 FLTK2GO_AUTOMATION_DEBUG=1 \
 FLTK2GO_AUTOMATION_ADDR=127.0.0.1:8765 \
-GOCACHE=../tmp/go-cache \
 go run .
 ```
 
@@ -233,7 +232,6 @@ base.beforeAll(async () => {
       ...process.env,
       FLTK2GO_AUTOMATION_DEBUG: '1',
       FLTK2GO_AUTOMATION_ADDR: `127.0.0.1:${PORT}`,
-      GOCACHE: '../tmp/go-cache',
     },
   });
   app.stdout.on('data', (chunk) => process.stdout.write(chunk));
@@ -253,7 +251,7 @@ base('app is healthy', async () => {
 });
 ```
 
-Adjust `cwd` for your test directory layout. Prefer project-local caches such as `tmp/go-cache` so generated artifacts stay out of the repository.
+Adjust `cwd` for your test directory layout. Leave `GOCACHE` at its default; Go rejects relative cache paths.
 
 ## Recommended test cases
 

@@ -28,8 +28,8 @@ type Document struct {
 
 // Window 是窗口本身的声明。
 type Window struct {
-	ID       string `json:"id"`
-	Title    string `json:"title"`
+	ID       string  `json:"id"`
+	Title    string  `json:"title"`
 	Width    float64 `json:"width"`
 	Height   float64 `json:"height"`
 	Children []Node  `json:"children"`
