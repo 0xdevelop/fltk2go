@@ -5,6 +5,7 @@ import (
 	"github.com/0xdevelop/fltk2go/foundation"
 	"github.com/0xdevelop/fltk2go/uikit/button"
 	"github.com/0xdevelop/fltk2go/uikit/textfield"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -57,6 +58,9 @@ func NewLoginView(r *foundation.Rect) *LoginView {
 
 	// 登录按钮
 	lv.loginButton = button.NewUIButton(&foundation.Rect{X: startX, Y: startY + (inputHeight+spacing)*2, Width: inputWidth, Height: inputHeight}, "Login")
+	if _, themed := theme.Current(); themed {
+		lv.loginButton.SetVariant(button.Primary)
+	}
 	lv.v.AddSubview(lv.loginButton.View())
 
 	// 绑定点击事件

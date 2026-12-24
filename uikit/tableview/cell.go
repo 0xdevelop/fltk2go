@@ -16,7 +16,7 @@ type TableViewCell struct {
 	Font      fltk_bridge.Font
 	FontSize  int
 	TextColor fltk_bridge.Color
-	Align     fltk_bridge.Align
+	Align     fltk_bridge.Align // 0 uses the alignment of the column
 	Selected  bool
 
 	preparedText *textlayout.PreparedText
@@ -28,7 +28,6 @@ func NewCell(reuseID string) *TableViewCell {
 		Font:      fltk_bridge.HELVETICA,
 		FontSize:  14,
 		TextColor: fltk_bridge.Color(0),
-		Align:     fltk_bridge.ALIGN_CENTER | fltk_bridge.ALIGN_CLIP,
 	}
 }
 

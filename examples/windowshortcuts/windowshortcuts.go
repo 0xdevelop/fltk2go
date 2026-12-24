@@ -4,6 +4,7 @@ import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/foundation"
 	"github.com/0xdevelop/fltk2go/uikit"
+	"github.com/0xdevelop/fltk2go/uikit/label"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -19,8 +20,7 @@ type View struct {
 
 // BuildView 构建界面。独立运行时，调用方用 UIWindow.OnShortcut 注册窗口级快捷键。
 func BuildView(parent *view.UIView) *View {
-	title := uikit.NewUILabel(&foundation.Rect{X: 36, Y: 34, Width: 648, Height: 34}, "Window-scoped native shortcut")
-	title.SetFontSize(22)
+	title := label.NewUILabelWithOptions(&foundation.Rect{X: 36, Y: 34, Width: 648, Height: 34}, "Window-scoped native shortcut", label.StyleFor(label.Title))
 	parent.AddSubview(title)
 
 	hint := uikit.NewUILabel(&foundation.Rect{X: 36, Y: 78, Width: 648, Height: 28}, "Ctrl+K focuses search; Up/Down, Enter and Escape stay native and deterministic")
@@ -31,8 +31,6 @@ func BuildView(parent *view.UIView) *View {
 	parent.AddSubview(search)
 
 	status := uikit.NewUILabel(&foundation.Rect{X: 36, Y: 178, Width: 648, Height: 28}, "Waiting for Ctrl+K")
-	status.SetFrame(fltk_bridge.FLAT_BOX)
-	status.SetBackgroundColor(uint(fltk_bridge.BACKGROUND_COLOR))
 	status.View().SetAutomationID("shortcut.status")
 	parent.AddSubview(status)
 	results := []string{"Production SSH", "Staging SSH", "Local Shell"}

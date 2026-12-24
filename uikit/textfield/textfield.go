@@ -2,6 +2,7 @@ package textfield
 
 import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -11,14 +12,23 @@ type UITextField struct {
 	v   view.UIView
 }
 
+// defaultBox 返回输入框边框。ROUNDED_BOX 固定为黑色描边，启用主题时改用
+// 由主题绘制的边框。
+func defaultBox() fltk_bridge.BoxType {
+	if _, themed := theme.Current(); themed {
+		return fltk_bridge.DOWN_BOX
+	}
+	return fltk_bridge.ROUNDED_BOX
+}
+
 // NewUITextField 创建一个新的普通输入框
 func NewUITextField(x, y, width, height int, placeholder string) *UITextField {
 	input := fltk_bridge.NewInput(x, y, width, height)
 	input.SetPlaceholder(placeholder)
 
 	// 默认样式调整，使其更贴近 iOS 风格
-	input.SetBox(fltk_bridge.ROUNDED_BOX)
-	input.SetColor(fltk_bridge.Color(0xFFFFFF00)) // 假设默认白底
+	input.SetBox(defaultBox())
+	input.SetColor(fltk_bridge.Color(theme.Or(theme.Field, 0xFFFFFF00)))
 
 	tf := &UITextField{
 		raw: input,
@@ -129,7 +139,7 @@ func (tf *UITextField) OnChange(callback func()) {
 // SetCornerRadius 模拟 iOS 设置圆角 (通过 FLTK 盒模型模拟)
 func (tf *UITextField) SetCornerRadius() {
 	if tf.raw != nil {
-		tf.raw.SetBox(fltk_bridge.ROUNDED_BOX)
+		tf.raw.SetBox(defaultBox())
 	}
 }
 

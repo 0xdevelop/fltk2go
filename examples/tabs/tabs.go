@@ -5,15 +5,14 @@ import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/foundation"
 	"github.com/0xdevelop/fltk2go/uikit/label"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
 const (
 	BLUE   uint = 0x42A5F500
-	GRAY   uint = 0x75757500
 	GREEN  uint = 0x4CAF5000
 	RED    uint = 0xF4433600
-	WHITE  uint = 0xFFFFFFFF
 	YELLOW uint = 0xFFC10700
 	PURPLE uint = 0x9C27B000
 )
@@ -34,10 +33,7 @@ var colorPalette = []colorEntry{
 func BuildView(parent *view.UIView) view.Viewable {
 
 	// Title must be created before Tabs so it auto-adds to Window.
-	title := label.NewUILabel(&foundation.Rect{X: 50, Y: 12, Width: 700, Height: 36}, "FLTK2Go Tabs Example")
-	title.SetFontSize(22)
-	title.SetFont(fltk_bridge.HELVETICA_BOLD)
-	title.SetAlignment(fltk_bridge.ALIGN_CENTER)
+	title := label.NewUILabelWithOptions(&foundation.Rect{X: 24, Y: 12, Width: 700, Height: 36}, "Tabs", label.StyleFor(label.Title))
 	parent.AddSubview(title)
 
 	// Tabs constructor calls begin(); subsequent widgets auto-add to Tabs.
@@ -62,7 +58,7 @@ func BuildView(parent *view.UIView) view.Viewable {
 			previewBox.SetColor(fltk_bridge.Color(c.color))
 			previewBox.Redraw()
 			colorNameBox.SetLabel(c.name)
-			colorNameBox.Redraw()
+			colorNameBox.RedrawWithBackground()
 		})
 	}
 	choice.SetValue(0)
@@ -70,7 +66,7 @@ func BuildView(parent *view.UIView) view.Viewable {
 	descBox := fltk_bridge.NewBox(fltk_bridge.NO_BOX, 50, 260, 680, 28,
 		"Select a color from the dropdown to see the preview.")
 	descBox.SetLabelSize(13)
-	descBox.SetLabelColor(fltk_bridge.Color(GRAY))
+	descBox.SetLabelColor(fltk_bridge.Color(theme.Color(theme.TextSecondary)))
 
 	group1.End()
 
@@ -95,10 +91,10 @@ func BuildView(parent *view.UIView) view.Viewable {
 	scaleSlider.SetTextSize(13)
 	scaleSlider.SetCallbackCondition(fltk_bridge.WhenChanged)
 
-	resultBox := fltk_bridge.NewBox(fltk_bridge.ENGRAVED_BOX, 50, 222, 680, 60,
+	resultBox := fltk_bridge.NewBox(fltk_bridge.BORDER_BOX, 50, 222, 680, 60,
 		"Count: 10   Scale: 1.0x   Result: 10.0")
 	resultBox.SetLabelSize(14)
-	resultBox.SetColor(fltk_bridge.Color(0xF5F5F500))
+	resultBox.SetColor(fltk_bridge.Color(theme.Color(theme.Background)))
 
 	updateResult := func() {
 		count := int(spinner.Value())
@@ -122,7 +118,7 @@ func BuildView(parent *view.UIView) view.Viewable {
 
 	versionBox := fltk_bridge.NewBox(fltk_bridge.NO_BOX, 50, 168, 680, 28, "Version 0.0.1")
 	versionBox.SetLabelSize(15)
-	versionBox.SetLabelColor(fltk_bridge.Color(GRAY))
+	versionBox.SetLabelColor(fltk_bridge.Color(theme.Color(theme.TextSecondary)))
 	versionBox.SetAlign(fltk_bridge.ALIGN_CENTER)
 
 	descAboutBox := fltk_bridge.NewBox(fltk_bridge.NO_BOX, 50, 210, 680, 56,

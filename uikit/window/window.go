@@ -4,6 +4,7 @@ import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/foundation"
 	"github.com/0xdevelop/fltk2go/uikit/screen"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -43,6 +44,9 @@ func NewWindowWithRect(rect *foundation.Rect, title string) *UIWindow {
 
 	win := fltk_bridge.NewWindowWithPosition(rect.X, rect.Y, rect.Width, rect.Height, title)
 	win.Resizable(win)
+	if _, themed := theme.Current(); themed {
+		win.SetColor(fltk_bridge.Color(theme.Color(theme.Background)))
+	}
 
 	u := &UIWindow{
 		raw:  win,

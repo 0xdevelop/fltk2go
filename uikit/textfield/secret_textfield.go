@@ -2,6 +2,7 @@ package textfield
 
 import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -17,8 +18,8 @@ func NewUISecretTextField(x, y, width, height int, placeholder string) *UISecret
 	input.SetPlaceholder(placeholder)
 
 	// 默认样式调整，使其更贴近 iOS 风格
-	input.SetBox(fltk_bridge.ROUNDED_BOX)
-	input.SetColor(fltk_bridge.Color(0xFFFFFF00)) // 假设默认白底
+	input.SetBox(defaultBox())
+	input.SetColor(fltk_bridge.Color(theme.Or(theme.Field, 0xFFFFFF00)))
 
 	tf := &UISecretTextField{
 		raw: input,
@@ -129,7 +130,7 @@ func (tf *UISecretTextField) OnChange(callback func()) {
 // SetCornerRadius 模拟 iOS 设置圆角 (通过 FLTK 盒模型模拟)
 func (tf *UISecretTextField) SetCornerRadius() {
 	if tf.raw != nil {
-		tf.raw.SetBox(fltk_bridge.ROUNDED_BOX)
+		tf.raw.SetBox(defaultBox())
 	}
 }
 

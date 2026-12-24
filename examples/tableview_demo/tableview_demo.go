@@ -12,15 +12,6 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
-const (
-	BLUE   uint = 0x42A5F500
-	GRAY   uint = 0x75757500
-	WHITE  uint = 0xFFFFFF00
-	GREEN  uint = 0x66BB6A00
-	RED    uint = 0xE5393500
-	ORANGE uint = 0xFFA72600
-)
-
 // Server 服务器数据结构
 type Server struct {
 	ID     string `json:"id"`
@@ -57,6 +48,8 @@ func (ds *ServerTableDataSource) CellForColumn(tv *tableview.TableView, row, col
 	if cell == nil {
 		cell = tableview.NewCell("server_cell")
 	}
+	server := ds.servers[row]
+	cell.SetText([]string{server.ID, server.Name, server.IP, server.Status}[col])
 
 	return cell
 }
@@ -80,21 +73,27 @@ func BuildView(parent *view.UIView) view.Viewable {
 	}
 
 	// 标题
-	title := label.NewUILabel(&foundation.Rect{X: 20, Y: 20, Width: 760, Height: 40}, "服务器列表")
-	title.SetFontSize(24)
-	title.SetTextColor(GRAY)
+	title := label.NewUILabelWithOptions(&foundation.Rect{X: 24, Y: 24, Width: 600, Height: 36}, "服务器列表", label.StyleFor(label.Title))
 	parent.AddSubview(title)
 
 	// 刷新按钮
-	refreshBtn := button.NewUIButton(&foundation.Rect{X: 680, Y: 20, Width: 100, Height: 40}, "刷新数据")
-	refreshBtn.SetBackgroundColor(BLUE)
+	refreshBtn := button.NewUIButton(&foundation.Rect{X: 684, Y: 24, Width: 100, Height: 36}, "刷新数据").SetVariant(button.Primary)
 	parent.AddSubview(refreshBtn)
 
 	// 创建表格视图
-	tv, err := tableview.New(20, 70, 760, 500)
+	tv, err := tableview.New(24, 76, 760, 480)
 	if err != nil {
 		fmt.Printf("创建表格失败: %v\n", err)
 		return nil
+	}
+
+	for _, column := range []tableview.TableColumn{
+		{Identifier: "id", Title: "编号", Width: 100},
+		{Identifier: "name", Title: "名称", Width: 240},
+		{Identifier: "ip", Title: "IP 地址", Width: 240},
+		{Identifier: "status", Title: "状态", Width: 160},
+	} {
+		tv.AddColumn(column)
 	}
 
 	// 添加表格到窗口

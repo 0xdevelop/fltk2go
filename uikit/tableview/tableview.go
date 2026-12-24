@@ -7,6 +7,7 @@ import (
 
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/uikit/textlayout"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -217,10 +218,26 @@ func (tv *TableView) drawEmptyMessage(x, y, w, h int) {
 		return
 	}
 	fltk_bridge.PushClip(x, y, w, h)
-	fltk_bridge.SetDrawColor(fltk_bridge.Color(0x7A849300))
+	fltk_bridge.SetDrawColor(fltk_bridge.Color(theme.Or(theme.TextSecondary, 0x7A849300)))
 	fltk_bridge.SetDrawFont(fltk_bridge.HELVETICA, 14)
 	fltk_bridge.Draw(message, x+16, y, w-32, h, fltk_bridge.ALIGN_CENTER|fltk_bridge.ALIGN_CLIP)
 	fltk_bridge.PopClip()
+}
+
+// headerBox avoids rounded corners between adjacent themed column headers.
+func headerBox() fltk_bridge.BoxType {
+	if _, themed := theme.Current(); themed {
+		return fltk_bridge.FLAT_BOX
+	}
+	return fltk_bridge.THIN_UP_BOX
+}
+
+// cellTextColor keeps selected text readable on the theme's accent color.
+func cellTextColor(cell *TableViewCell, selected bool) fltk_bridge.Color {
+	if _, themed := theme.Current(); themed && selected {
+		return fltk_bridge.Color(theme.Color(theme.OnAccent))
+	}
+	return cell.TextColor
 }
 
 // SetCustomDraw sets a custom cell-drawing function called for every visible row.
@@ -485,10 +502,13 @@ func (tv *TableView) onDrawCell(ctx fltk_bridge.TableContext, row, col int, x, y
 		}
 	case fltk_bridge.ContextColHeader:
 		fltk_bridge.PushClip(x, y, w, h)
-		fltk_bridge.DrawBox(fltk_bridge.THIN_UP_BOX, x, y, w, h, fltk_bridge.Color(0xDDDDDD00))
-		fltk_bridge.SetDrawColor(fltk_bridge.Color(0))
+		fltk_bridge.DrawBox(headerBox(), x, y, w, h, fltk_bridge.Color(theme.Or(theme.Surface, 0xDDDDDD00)))
+		fltk_bridge.SetDrawColor(fltk_bridge.Color(theme.Or(theme.TextSecondary, 0)))
 		if col >= 0 && col < len(tv.columns) {
-			fltk_bridge.Draw(tv.columns[col].Title, x, y, w, h, tv.columns[col].Align)
+			fltk_bridge.Draw(tv.columns[col].Title, x+5, y, w-10, h, tv.columns[col].Align)
+		}
+		if _, themed := theme.Current(); themed {
+			drawGrid(x, y, w, h)
 		}
 		fltk_bridge.PopClip()
 	case fltk_bridge.ContextCell:
@@ -499,17 +519,17 @@ func (tv *TableView) onDrawCell(ctx fltk_bridge.TableContext, row, col int, x, y
 
 		cell := tv.cellFor(row, col)
 
-		bgColor := fltk_bridge.Color(0xFFFFFF00)
+		bgColor := fltk_bridge.Color(theme.Or(theme.Field, 0xFFFFFF00))
 		selected := tv.GetSelectedRow() == row
 		if selected {
-			bgColor = fltk_bridge.Color(0xBBDEFB00)
+			bgColor = fltk_bridge.Color(theme.Or(theme.Accent, 0xBBDEFB00))
 		} else if row%2 == 1 {
-			bgColor = fltk_bridge.Color(0xF5F5F500)
+			bgColor = fltk_bridge.Color(theme.Or(theme.Background, 0xF5F5F500))
 		}
 		fltk_bridge.DrawBox(fltk_bridge.FLAT_BOX, x, y, w, h, bgColor)
 
 		if cell != nil {
-			fltk_bridge.SetDrawColor(cell.TextColor)
+			fltk_bridge.SetDrawColor(cellTextColor(cell, selected))
 			fltk_bridge.SetDrawFont(cell.Font, cell.FontSize)
 
 			if cell.preparedText != nil {
@@ -522,18 +542,38 @@ func (tv *TableView) onDrawCell(ctx fltk_bridge.TableContext, row, col int, x, y
 				}
 
 				for i, line := range layoutResult.Lines {
-					fltk_bridge.Draw(line.Text, x+5, startY+(i*lineHeight), w-10, lineHeight, cell.Align)
+					fltk_bridge.Draw(line.Text, x+5, startY+(i*lineHeight), w-10, lineHeight, tv.cellAlign(cell, col))
 				}
 			} else if cell.Text != "" {
-				fltk_bridge.Draw(cell.Text, x+5, y, w-10, h, cell.Align)
+				fltk_bridge.Draw(cell.Text, x+5, y, w-10, h, tv.cellAlign(cell, col))
 			}
 		}
 
-		fltk_bridge.SetDrawColor(fltk_bridge.Color(0xDDDDDD00))
-		fltk_bridge.DrawRect(x, y, w, h)
+		drawGrid(x, y, w, h)
 
 		fltk_bridge.PopClip()
 	}
+}
+
+// drawGrid separates themed rows with one line. Without a theme every cell
+// keeps its outline.
+func drawGrid(x, y, w, h int) {
+	if _, themed := theme.Current(); themed {
+		fltk_bridge.DrawRectfWithColor(x, y+h-1, w, 1, fltk_bridge.Color(theme.Color(theme.Border)))
+		return
+	}
+	fltk_bridge.SetDrawColor(fltk_bridge.Color(0xDDDDDD00))
+	fltk_bridge.DrawRect(x, y, w, h)
+}
+
+func (tv *TableView) cellAlign(cell *TableViewCell, col int) fltk_bridge.Align {
+	if cell.Align != 0 {
+		return cell.Align
+	}
+	if col >= 0 && col < len(tv.columns) {
+		return tv.columns[col].Align
+	}
+	return fltk_bridge.ALIGN_CENTER | fltk_bridge.ALIGN_CLIP
 }
 
 func (tv *TableView) cellFor(row, col int) *TableViewCell {

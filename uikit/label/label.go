@@ -4,6 +4,7 @@ import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/foundation"
 	"github.com/0xdevelop/fltk2go/uikit/textlayout"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -25,6 +26,36 @@ func DefaultLabelStyle() LabelStyle {
 		BgColor:   0,
 		BoxType:   fltk_bridge.NO_BOX,
 	}
+}
+
+// TextRole is the place of a text in the visual hierarchy.
+type TextRole int
+
+const (
+	Body    TextRole = iota // running text
+	Caption                 // hints and secondary details
+	Heading                 // section heading
+	Title                   // page title
+)
+
+// StyleFor returns the themed, left aligned style of a text role. It also
+// works without a theme, using the colors of the light theme.
+func StyleFor(role TextRole) LabelStyle {
+	style := DefaultLabelStyle()
+	style.Align = fltk_bridge.ALIGN_LEFT | fltk_bridge.ALIGN_INSIDE | fltk_bridge.ALIGN_CLIP
+	style.TextColor = theme.Color(theme.Text)
+	switch role {
+	case Caption:
+		style.FontSize = 12
+		style.TextColor = theme.Color(theme.TextSecondary)
+	case Heading:
+		style.FontSize = 16
+		style.Font = fltk_bridge.HELVETICA_BOLD
+	case Title:
+		style.FontSize = 22
+		style.Font = fltk_bridge.HELVETICA_BOLD
+	}
+	return style
 }
 
 type UILabel struct {

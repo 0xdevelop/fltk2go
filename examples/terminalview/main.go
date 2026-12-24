@@ -7,11 +7,13 @@ import (
 
 	"examples/terminalview"
 	"github.com/0xdevelop/fltk2go"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/window"
 )
 
 func main() {
 	runtime.LockOSThread()
+	theme.Apply(theme.Light())
 	win := window.NewUIWindow(900, 600, "Terminal Scrollback Example")
 	terminal := terminalview.BuildView(win.RootView())
 	win.Show()

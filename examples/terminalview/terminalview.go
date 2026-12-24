@@ -33,8 +33,6 @@ func BuildView(parent *view.UIView) *uikit.UITerminalView {
 	terminal.Append("\x1b[32mLIVE OUTPUT — Shift+Home shows row 001, Shift+End returns here\x1b[0m")
 
 	status := label.NewUILabel(&foundation.Rect{X: 24, Y: 548, Width: 240, Height: 32}, "Live output")
-	status.SetFrame(fltk_bridge.FLAT_BOX)
-	status.SetBackgroundColor(uint(fltk_bridge.BACKGROUND_COLOR))
 	status.View().SetAutomationID("terminal.search-status")
 	parent.AddSubview(status)
 	terminal.OnInput(func(data []byte) { status.SetText(fmt.Sprintf("PTY input: %q", data)) })

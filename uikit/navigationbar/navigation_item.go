@@ -4,6 +4,7 @@ import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/uikit/button"
 	"github.com/0xdevelop/fltk2go/uikit/colors"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -17,7 +18,10 @@ func NewUIBarButtonItem(title string, handler func()) *UIBarButtonItem {
 	btn := button.NewUIButton(nil, title)
 	btn.Raw().SetBox(fltk_bridge.FLAT_BOX)
 	// Use a transparent or matching background color if needed
-	btn.SetBackgroundColor(colors.Background.Rgb) // Match the default nav bar background color
+	btn.SetBackgroundColor(theme.Or(theme.Surface, colors.Background.Rgb)) // Match the default nav bar background color
+	if _, themed := theme.Current(); themed {
+		btn.SetVariant(button.Plain)
+	}
 	btn.OnTouchUpInside(handler)
 	return &UIBarButtonItem{View: btn}
 }
