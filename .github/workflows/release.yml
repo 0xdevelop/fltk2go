@@ -17,7 +17,11 @@ jobs:
 
       - name: Get latest tag
         run: |
-          echo "LATEST_TAG=$(git tag | grep -v '^latest$' | sort -V | tail -n1)" >> $GITHUB_ENV
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "LATEST_TAG=${GITHUB_REF_NAME}" >> $GITHUB_ENV
+          else
+            echo "LATEST_TAG=$(git tag | grep -v '^latest$' | sort -V | tail -n1)" >> $GITHUB_ENV
+          fi
 
       - name: Bump version and push tag
         id: tag-version
@@ -41,7 +45,7 @@ jobs:
     needs: release
     strategy:
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-24.04]
+        os: [macos-latest, windows-latest, ubuntu-24.04, ubuntu-24.04-arm]
     steps:
       - name: CheckOut
         uses: actions/checkout@v7

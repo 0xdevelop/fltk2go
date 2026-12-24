@@ -196,17 +196,26 @@ function toBuild() {
       package_windows_files "amd64"
     elif [[ "$OS_TYPE" == "Linux" ]]; then
       arch=$(uname -m)
-      if [[ "$arch" != "x86_64" ]]; then
-        echo "[err] Linux example build currently links libs/fltk/linux/amd64, got $arch"
+      goarch=""
+      if [[ "$arch" == "x86_64" ]]; then
+        goarch=amd64
+      elif [[ "$arch" == "aarch64" || "$arch" == "arm64" ]]; then
+        goarch=arm64
+      else
+        echo "[err] Linux example build supports x86_64 and aarch64, got $arch"
+        exit 1
+      fi
+      if [[ ! -f "../libs/fltk/linux/${goarch}/libfltk.a" ]]; then
+        echo "[err] missing ../libs/fltk/linux/${goarch}/libfltk.a"
         exit 1
       fi
 
-      mkdir -p ${build_path}/${RUN_MODE}/linux/amd64
+      mkdir -p ${build_path}/${RUN_MODE}/linux/${goarch}
 
-      CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "${ld_flag_master}" -o ${build_path}/${RUN_MODE}/linux/amd64/${product_name} main.go
-      chmod a+x ${build_path}/${RUN_MODE}/linux/amd64/${product_name}
+      CGO_ENABLED=1 GOOS=linux GOARCH=${goarch} go build -trimpath -ldflags "${ld_flag_master}" -o ${build_path}/${RUN_MODE}/linux/${goarch}/${product_name} main.go
+      chmod a+x ${build_path}/${RUN_MODE}/linux/${goarch}/${product_name}
 
-      package_linux_files "amd64"
+      package_linux_files "${goarch}"
     fi
 }
 

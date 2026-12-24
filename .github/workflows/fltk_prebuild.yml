@@ -1,0 +1,282 @@
+name: FLTK_Prebuild
+
+run-name: fltk-prebuild ${{ inputs.request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Commit to build
+        required: true
+      request_id:
+        description: Unique id of this release request
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: darwin-universal
+            goos: darwin
+            arch: universal
+            cgo: cgo_darwin_universal.go
+          - os: windows-latest
+            artifact: windows-amd64
+            goos: windows
+            arch: amd64
+            cgo: cgo_windows_amd64.go
+          - os: ubuntu-24.04
+            artifact: linux-amd64
+            goos: linux
+            arch: amd64
+            cgo: cgo_linux_amd64.go
+          - os: ubuntu-24.04-arm
+            artifact: linux-arm64
+            goos: linux
+            arch: arm64
+            cgo: cgo_linux_arm64.go
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_sha }}
+
+      - name: Check source commit
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$SOURCE_SHA" = "$GITHUB_SHA"
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install Linux build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake zip libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxfixes-dev libxcursor-dev libxft-dev libxrender-dev libfontconfig1-dev
+
+      - name: Set up MSYS2
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/msys2/msys2-installer/releases/download/2025-02-21/msys2-x86_64-20250221.exe -OutFile msys2-install.exe
+          .\msys2-install.exe --script --accept-licenses --confirm-command --root C:/msys64
+          C:\msys64\usr\bin\bash -lc "pacman -Syu --noconfirm"
+          C:\msys64\usr\bin\bash -lc "pacman -S --noconfirm base-devel mingw-w64-x86_64-binutils mingw-w64-x86_64-toolchain mingw-w64-x86_64-make git mingw-w64-x86_64-cmake"
+          echo "C:\msys64\mingw64\bin;$env:PATH" | Out-File -Encoding ASCII -Append $env:GITHUB_PATH
+
+      - name: Build FLTK
+        shell: bash
+        env:
+          TARGET_GOOS: ${{ matrix.goos }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          chmod a+x ./build_fltk.sh
+          ./build_fltk.sh
+          go run ./fltk_build/check_prebuild.go platform . "$TARGET_GOOS" "$TARGET_ARCH"
+
+      - name: Stage platform artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          goos="${{ matrix.goos }}"
+          arch="${{ matrix.arch }}"
+          cgo="${{ matrix.cgo }}"
+          libdir="libs/fltk/${goos}/${arch}"
+          test -f "${libdir}/libfltk.a"
+          test -f "${libdir}/FL/fl_config.h"
+          test -f "${libdir}/fltk2go.manifest.json"
+          test -f "fltk_bridge/${cgo}"
+          test -d libs/fltk/include
+          if grep -E '/home/runner|/Users/runner|/Users/|/home/|D:/a/|C:/msys64|C:\\msys64' "fltk_bridge/${cgo}"; then
+            echo "cgo file still contains a runner path"
+            exit 1
+          fi
+          stage="artifact/${goos}-${arch}"
+          mkdir -p "${stage}/libs/fltk/${goos}" "${stage}/fltk_bridge"
+          cp -R "${libdir}" "${stage}/libs/fltk/${goos}/${arch}"
+          cp -R libs/fltk/include "${stage}/libs/fltk/include"
+          cp "fltk_bridge/${cgo}" "${stage}/fltk_bridge/${cgo}"
+
+      - name: Upload platform artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fltk-${{ matrix.artifact }}
+          path: artifact/${{ matrix.goos }}-${{ matrix.arch }}
+          if-no-files-found: error
+
+  collect:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_sha }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Download platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: incoming
+
+      - name: Compare headers and assemble bundle
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          normalize() {
+            local root="$1"
+            find "$root" -type f -print0 | while IFS= read -r -d '' file; do
+              tr -d '\r' < "$file" > "${file}.lf"
+              mv "${file}.lf" "$file"
+            done
+          }
+          platforms="darwin-universal windows-amd64 linux-amd64 linux-arm64"
+          base=""
+          for name in $platforms; do
+            dir="incoming/fltk-${name}"
+            test -d "${dir}/libs/fltk/include"
+            normalize "${dir}/libs/fltk/include"
+            if [ -z "$base" ]; then
+              base="$dir"
+            elif ! diff -rq "${base}/libs/fltk/include" "${dir}/libs/fltk/include"; then
+              echo "shared headers differ: ${name}"
+              exit 1
+            fi
+          done
+          mkdir -p bundle/libs/fltk bundle/fltk_bridge
+          cp -R "${base}/libs/fltk/include" bundle/libs/fltk/include
+          copy_platform() {
+            local name="$1"
+            local goos="$2"
+            local arch="$3"
+            local cgo="$4"
+            local dir="incoming/fltk-${name}"
+            local libdir="${dir}/libs/fltk/${goos}/${arch}"
+            local manifest="${libdir}/fltk2go.manifest.json"
+            test -f "${libdir}/libfltk.a"
+            test -f "${libdir}/FL/fl_config.h"
+            test -f "$manifest"
+            test -f "${dir}/fltk_bridge/${cgo}"
+            mkdir -p "bundle/libs/fltk/${goos}"
+            cp -R "$libdir" "bundle/libs/fltk/${goos}/${arch}"
+            cp "${dir}/fltk_bridge/${cgo}" "bundle/fltk_bridge/${cgo}"
+          }
+          copy_platform darwin-universal darwin universal cgo_darwin_universal.go
+          copy_platform windows-amd64 windows amd64 cgo_windows_amd64.go
+          copy_platform linux-amd64 linux amd64 cgo_linux_amd64.go
+          copy_platform linux-arm64 linux arm64 cgo_linux_arm64.go
+          printf '%s\n' "$SOURCE_SHA" > bundle/SOURCE_SHA
+          go run ./fltk_build/check_prebuild.go bundle bundle "$SOURCE_SHA"
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: fltk-prebuild-bundle
+          path: bundle
+          if-no-files-found: error
+
+  verify:
+    needs: collect
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: macos-latest
+          - os: windows-latest
+          - os: ubuntu-24.04
+          - os: ubuntu-24.04-arm
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_sha }}
+
+      - name: Download bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: fltk-prebuild-bundle
+          path: bundle
+
+      - name: Overlay bundle
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(cat bundle/SOURCE_SHA)" = "$SOURCE_SHA"
+          rm -rf libs/fltk/include libs/fltk/darwin/universal libs/fltk/windows/amd64 libs/fltk/linux/amd64 libs/fltk/linux/arm64
+          mkdir -p libs/fltk/darwin libs/fltk/windows libs/fltk/linux
+          cp -R bundle/libs/fltk/include libs/fltk/include
+          cp -R bundle/libs/fltk/darwin/universal libs/fltk/darwin/universal
+          cp -R bundle/libs/fltk/windows/amd64 libs/fltk/windows/amd64
+          cp -R bundle/libs/fltk/linux/amd64 libs/fltk/linux/amd64
+          cp -R bundle/libs/fltk/linux/arm64 libs/fltk/linux/arm64
+          cp bundle/fltk_bridge/cgo_darwin_universal.go fltk_bridge/cgo_darwin_universal.go
+          cp bundle/fltk_bridge/cgo_windows_amd64.go fltk_bridge/cgo_windows_amd64.go
+          cp bundle/fltk_bridge/cgo_linux_amd64.go fltk_bridge/cgo_linux_amd64.go
+          cp bundle/fltk_bridge/cgo_linux_arm64.go fltk_bridge/cgo_linux_arm64.go
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install Linux link tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential zip libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxfixes-dev libxcursor-dev libxft-dev libxrender-dev libfontconfig1-dev
+
+      - name: Install macOS package tools
+        if: runner.os == 'macOS'
+        run: brew install create-dmg
+
+      - name: Set up MSYS2
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/msys2/msys2-installer/releases/download/2025-02-21/msys2-x86_64-20250221.exe -OutFile msys2-install.exe
+          .\msys2-install.exe --script --accept-licenses --confirm-command --root C:/msys64
+          C:\msys64\usr\bin\bash -lc "pacman -Syu --noconfirm"
+          C:\msys64\usr\bin\bash -lc "pacman -S --noconfirm base-devel mingw-w64-x86_64-binutils mingw-w64-x86_64-toolchain mingw-w64-x86_64-make git mingw-w64-x86_64-cmake"
+          echo "C:\msys64\mingw64\bin;$env:PATH" | Out-File -Encoding ASCII -Append $env:GITHUB_PATH
+
+      - name: Link examples
+        shell: bash
+        run: |
+          case "$(uname -s)" in
+            Darwin) go run ./fltk_build/check_prebuild.go platform . darwin universal ;;
+            Linux)
+              if [ "$(uname -m)" = "aarch64" ] || [ "$(uname -m)" = "arm64" ]; then
+                go run ./fltk_build/check_prebuild.go platform . linux arm64
+              else
+                go run ./fltk_build/check_prebuild.go platform . linux amd64
+              fi
+              ;;
+            MINGW*|MSYS*) go run ./fltk_build/check_prebuild.go platform . windows amd64 ;;
+            *) echo "unsupported verify host"; exit 1 ;;
+          esac
+          cd ./examples
+          chmod a+x ./build_example.sh
+          ./build_example.sh
+          ./build_example.sh test
