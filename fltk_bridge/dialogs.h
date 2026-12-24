@@ -15,6 +15,7 @@ extern "C" {
   // Returns 0 if the user cancelled.
   extern int go_fltk_color_dialog(const char* title, unsigned char* r, unsigned char* g, unsigned char* b);
   // Presses the button with the given label in the open modal dialog.
+  extern char* go_fltk_modal_info(void);
   extern int go_fltk_press_modal_button(const char* label);
   extern int go_fltk_close_modal(void);
 

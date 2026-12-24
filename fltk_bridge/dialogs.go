@@ -5,7 +5,10 @@ package fltk_bridge
 #include "dialogs.h"
 */
 import "C"
-import "unsafe"
+import (
+	"strings"
+	"unsafe"
+)
 
 func MessageBox(title, message string) {
 	titleStr := C.CString(title)
@@ -89,6 +92,18 @@ func ColorDialog(title string, r, g, b uint8) (uint8, uint8, uint8, bool) {
 	cr, cg, cb := C.uchar(r), C.uchar(g), C.uchar(b)
 	ok := C.go_fltk_color_dialog(titleStr, &cr, &cg, &cb) != 0
 	return uint8(cr), uint8(cg), uint8(cb), ok
+}
+
+// ModalDialog describes the open modal FLTK window: its title and the labels
+// of its buttons. ok is false if there is none.
+func ModalDialog() (title string, buttons []string, ok bool) {
+	info := C.go_fltk_modal_info()
+	if info == nil {
+		return "", nil, false
+	}
+	defer C.free(unsafe.Pointer(info))
+	lines := strings.Split(C.GoString(info), "\n")
+	return lines[0], lines[1:], true
 }
 
 // PressModalButton presses a button in the open modal FLTK dialog and reports

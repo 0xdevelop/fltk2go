@@ -75,7 +75,7 @@ func TestDebugServerHTTPAndMCP(t *testing.T) {
 
 	rpc := rpcCall(t, base, "tools/list", map[string]any{})
 	result := rpc["result"].(map[string]any)
-	if len(result["tools"].([]any)) != 5 {
+	if len(result["tools"].([]any)) != 6 {
 		t.Fatalf("tools/list returned %#v", result)
 	}
 
