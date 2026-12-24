@@ -52,7 +52,7 @@ func (iv *UIImageView) SetContentMode(mode ContentMode) {
 func (iv *UIImageView) updateImage() {
 	if iv.image == nil {
 		iv.raw.SetImage(nil)
-		iv.raw.Redraw()
+		iv.raw.RedrawWithBackground()
 		return
 	}
 
@@ -86,7 +86,7 @@ func (iv *UIImageView) updateImage() {
 	}
 
 	iv.raw.SetImage(iv.image)
-	iv.raw.Redraw()
+	iv.raw.RedrawWithBackground()
 }
 
 // On 绑定事件
