@@ -49,7 +49,7 @@ func main() {
 3. 调用 `win.Show()`。
 4. 调用 `fltk2go.Run()` 进入事件循环。`Run` 返回进程退出码。
 
-`fltk2go` 根包另外导出：`Lock` 与 `Unlock` 管理 FLTK 锁，不会把调用送回 GUI 线程。跨线程投递用已有的唤醒机制。`Version` 与 `FltkVersion` 返回库版本和所绑定的 FLTK 版本。`RunUntilQuit` 与 `Quit` 用于最后一扇窗口隐藏后仍要处理事件的应用。使用托盘或 `RunUntilQuit` 时，在创建窗口前调用 `fltk2go.Lock()`。`LockOSThread` 不能代替它。
+`fltk2go` 根包另外导出：`RunOnMain` 把函数送到 GUI 线程执行，供其他 goroutine 更新界面，使用前先在主线程调用一次 `Lock`。`Lock` 与 `Unlock` 管理 FLTK 锁，本身不会把调用送回 GUI 线程。`Version` 与 `FltkVersion` 返回库版本和所绑定的 FLTK 版本。`RunUntilQuit` 与 `Quit` 用于最后一扇窗口隐藏后仍要处理事件的应用。使用托盘或 `RunUntilQuit` 时，在创建窗口前调用 `fltk2go.Lock()`。`LockOSThread` 不能代替它。
 
 ## 系统托盘
 
