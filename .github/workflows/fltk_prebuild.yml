@@ -21,28 +21,33 @@ on:
 permissions:
   contents: write
 
+# Commits go to the branch the workflow was dispatched on: main for a release,
+# any other branch for a rehearsal.
+env:
+  TARGET_BRANCH: ${{ github.ref_name }}
+
 concurrency:
-  group: fltk-prebuild
+  group: fltk-prebuild-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   prepare:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout main
+      - name: Checkout target branch
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
 
-      - name: Check source is current main
+      - name: Check source is current branch head
         shell: bash
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          git fetch origin main
-          test "$(git rev-parse origin/main)" = "$SOURCE_SHA"
+          git fetch origin "$TARGET_BRANCH"
+          test "$(git rev-parse "origin/${TARGET_BRANCH}")" = "$SOURCE_SHA"
 
   build:
     needs: prepare
@@ -148,18 +153,18 @@ jobs:
 
           pushed=0
           for attempt in 1 2 3 4 5 6 7 8; do
-            git fetch origin main
-            git merge-base --is-ancestor "$SOURCE_SHA" origin/main
+            git fetch origin "$TARGET_BRANCH"
+            git merge-base --is-ancestor "$SOURCE_SHA" "origin/${TARGET_BRANCH}"
             allowed='^(libs/fltk/include/|libs/fltk/darwin/universal/|libs/fltk/windows/amd64/|libs/fltk/linux/amd64/|libs/fltk/linux/arm64/|fltk_bridge/cgo_darwin_universal\.go$|fltk_bridge/cgo_windows_amd64\.go$|fltk_bridge/cgo_linux_amd64\.go$|fltk_bridge/cgo_linux_arm64\.go$)'
             while IFS= read -r path; do
               [ -n "$path" ] || continue
               if ! printf '%s\n' "$path" | grep -Eq "$allowed"; then
-                echo "unexpected path between source and main: $path"
+                echo "unexpected path between source and ${TARGET_BRANCH}: $path"
                 exit 1
               fi
-            done < <(git diff --no-renames --name-only "$SOURCE_SHA" origin/main)
-            git checkout -B main origin/main
-            git reset --hard origin/main
+            done < <(git diff --no-renames --name-only "$SOURCE_SHA" "origin/${TARGET_BRANCH}")
+            git checkout -B "$TARGET_BRANCH" "origin/${TARGET_BRANCH}"
+            git reset --hard "origin/${TARGET_BRANCH}"
             rm -rf "$libdir"
             mkdir -p "libs/fltk/${TARGET_GOOS}"
             cp -R "$out/libs/fltk/${TARGET_GOOS}/${TARGET_ARCH}" "$libdir"
@@ -177,7 +182,7 @@ jobs:
 
             git add "$libdir" "fltk_bridge/${TARGET_CGO}" libs/fltk/include
             if git diff --cached --quiet; then
-              echo "${TARGET_GOOS}/${TARGET_ARCH} already matches main"
+              echo "${TARGET_GOOS}/${TARGET_ARCH} already matches ${TARGET_BRANCH}"
               pushed=1
               break
             fi
@@ -186,7 +191,7 @@ jobs:
               echo "commit message contains a trailer"
               exit 1
             fi
-            if git push origin HEAD:main; then
+            if git push origin "HEAD:refs/heads/${TARGET_BRANCH}"; then
               pushed=1
               break
             fi
@@ -202,10 +207,10 @@ jobs:
     outputs:
       sha: ${{ steps.pin.outputs.sha }}
     steps:
-      - name: Checkout main
+      - name: Checkout target branch
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
 
       - name: Set up Go
@@ -213,7 +218,7 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Pin main
+      - name: Pin target branch
         id: pin
         shell: bash
         env:
@@ -226,7 +231,7 @@ jobs:
           while IFS= read -r path; do
             [ -n "$path" ] || continue
             if ! printf '%s\n' "$path" | grep -Eq "$allowed"; then
-              echo "unexpected path between source and main: $path"
+              echo "unexpected path between source and ${TARGET_BRANCH}: $path"
               exit 1
             fi
           done < <(git diff --no-renames --name-only "$SOURCE_SHA" "$sha")
@@ -254,7 +259,7 @@ jobs:
             goos: linux
             arch: arm64
     steps:
-      - name: Checkout pinned main
+      - name: Checkout pinned commit
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.pin.outputs.sha }}
