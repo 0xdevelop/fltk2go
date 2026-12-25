@@ -44,6 +44,16 @@ func Quit() {
 	quitRequested.Store(true)
 	fltk_bridge.AwakeNullMessage()
 }
+
+// RunOnMain runs fn on the UI thread and returns without waiting for it. It
+// is the only safe way to change the interface from another goroutine. Call
+// Lock once on the main thread before the event loop starts, or requests from
+// other goroutines may not wake it. It returns false if the queue is full.
+func RunOnMain(fn func()) bool {
+	return fn != nil && fltk_bridge.Awake(fn)
+}
+
+// Lock prepares FLTK for requests from other goroutines.
 func Lock() bool {
 	return fltk_bridge.Lock()
 }

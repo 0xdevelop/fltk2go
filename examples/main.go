@@ -15,6 +15,7 @@ import (
 	example_closabletabs "examples/closabletabs"
 	example_comprehensive "examples/comprehensive"
 	example_counter "examples/counter"
+	example_desktop "examples/desktop"
 	example_input "examples/input"
 	example_loginview "examples/loginview"
 	example_navigationbar "examples/navigationbar"
@@ -52,6 +53,19 @@ var examples = []example{
 		note:      "在预览里切换会改变整个窗口。",
 		dir:       "./theme",
 		buildFunc: example_theme.BuildView,
+	},
+	{
+		title:   "Desktop Services",
+		summary: "应用常用的系统能力。",
+		points: []string{
+			"dialog.OpenFiles / OpenDirectory / SaveFile 系统文件对话框",
+			"dialog.Prompt / TitledChoice / PickColor",
+			"clipboard.SetText / Text 读写剪贴板",
+			"timer.Every / Stop 可取消的定时器",
+			"UIComboBox 可输入也可选择",
+		},
+		dir:       "./desktop",
+		buildFunc: example_desktop.BuildView,
 	},
 	{
 		title:   "Counter",

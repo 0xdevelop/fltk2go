@@ -13,10 +13,10 @@ func Alert(title, message string) {
 }
 
 // Choice presents a modal choice dialog and returns the selected option index.
-// fltk_bridge currently supports one or two options; invalid option counts are
-// converted to a safe "cancel" result instead of panicking at the UIKit layer.
+// It supports one to three options and returns -1 for any other count. Closing
+// the dialog selects the first option, so put the safe choice first.
 func Choice(message string, options ...string) int {
-	if len(options) == 0 || len(options) > 2 {
+	if len(options) == 0 || len(options) > 3 {
 		return -1
 	}
 	return fltk_bridge.ChoiceDialog(message, options...)
@@ -26,7 +26,7 @@ func Choice(message string, options ...string) int {
 // title. Use it when the title carries important security or destructive-action
 // context that must remain visible to the window manager and accessibility UI.
 func TitledChoice(title, message string, options ...string) int {
-	if len(options) == 0 || len(options) > 2 {
+	if len(options) == 0 || len(options) > 3 {
 		return -1
 	}
 	return fltk_bridge.TitledChoiceDialog(title, message, options...)

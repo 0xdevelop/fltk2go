@@ -58,6 +58,7 @@ extern "C" {
   extern const char* go_fltk_NativeFileChooser_preset_file(const Fl_Native_File_Chooser* fileChooser);
   extern void go_fltk_NativeFileChooser_set_preset_file(Fl_Native_File_Chooser* fileChooser, const char* presetFile);
   extern int go_fltk_NativeFileChooser_show(Fl_Native_File_Chooser* fileChooser);
+  extern const char* go_fltk_NativeFileChooser_errmsg(const Fl_Native_File_Chooser* fileChooser);
   extern const char* go_fltk_NativeFileChooser_title(const Fl_Native_File_Chooser* fileChooser);
   extern void go_fltk_NativeFileChooser_set_title(Fl_Native_File_Chooser* fileChooser, const char* title);
   extern int go_fltk_NativeFileChooser_type(const Fl_Native_File_Chooser* fileChooser);

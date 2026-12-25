@@ -141,6 +141,10 @@ void go_fltk_repeat_timeout(double t, uintptr_t id) {
   Fl::repeat_timeout(t, timeout_handler, (void*)id);
 }
 
+void go_fltk_remove_timeout(uintptr_t id) {
+  Fl::remove_timeout(timeout_handler, (void*)id);
+}
+
 void go_fltk_copy(const char* data, int len, int destination) {
   Fl::copy(data, len, destination);
 }

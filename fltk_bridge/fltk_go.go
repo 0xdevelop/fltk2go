@@ -219,8 +219,9 @@ func (m *timeoutMap) fetchTimeout(id uintptr) func() {
 	return fn
 }
 func (m *timeoutMap) invoke(id uintptr) {
-	fn := m.fetchTimeout(id)
-	fn()
+	if fn := m.fetchTimeout(id); fn != nil {
+		fn()
+	}
 }
 
 //export _go_timeoutHandler
@@ -234,8 +235,7 @@ func _go_timeoutHandler(id C.uintptr_t) {
 //	If you need more accurate, repeated timeouts, use RepeatTimeout() to
 //	reschedule the subsequent timeouts.
 func AddTimeout(t float64, fn func()) {
-	timeoutId := globalTimeoutMap.register(fn)
-	C.go_fltk_add_timeout(C.double(t), C.uintptr_t(timeoutId))
+	StartTimeout(t, fn)
 }
 
 // RepeatTimeout repeats a timeout callback from the expiration of the
@@ -245,11 +245,43 @@ func AddTimeout(t float64, fn func()) {
 //	or at least a closely related timer, otherwise the timing accuracy can't
 //	be improved and the behavior is undefined.
 func RepeatTimeout(t float64, fn func()) {
-	timeoutId := globalTimeoutMap.register(fn)
-	C.go_fltk_repeat_timeout(C.double(t), C.uintptr_t(timeoutId))
+	ContinueTimeout(t, fn)
 }
 
-//TODO: implement HasTimeout, RemoveTimeout
+// TimeoutID identifies a pending timeout. The zero value identifies none.
+type TimeoutID uintptr
+
+// StartTimeout is AddTimeout for callers that may need to cancel.
+func StartTimeout(t float64, fn func()) TimeoutID {
+	id := globalTimeoutMap.register(fn)
+	C.go_fltk_add_timeout(C.double(t), C.uintptr_t(id))
+	return TimeoutID(id)
+}
+
+// ContinueTimeout is RepeatTimeout for callers that may need to cancel. The
+// same restrictions apply.
+func ContinueTimeout(t float64, fn func()) TimeoutID {
+	id := globalTimeoutMap.register(fn)
+	C.go_fltk_repeat_timeout(C.double(t), C.uintptr_t(id))
+	return TimeoutID(id)
+}
+
+// HasTimeout reports whether the timeout has yet to fire.
+func HasTimeout(id TimeoutID) bool {
+	globalTimeoutMap.mutex.Lock()
+	defer globalTimeoutMap.mutex.Unlock()
+	_, pending := globalTimeoutMap.timeoutMap[uintptr(id)]
+	return pending
+}
+
+// RemoveTimeout cancels a pending timeout. It does nothing if the timeout has
+// already fired.
+func RemoveTimeout(id TimeoutID) {
+	if HasTimeout(id) {
+		C.go_fltk_remove_timeout(C.uintptr_t(id))
+		globalTimeoutMap.fetchTimeout(uintptr(id))
+	}
+}
 
 func CopyToClipboard(text string) {
 	textStr := C.CString(text)

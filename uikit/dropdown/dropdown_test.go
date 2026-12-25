@@ -53,3 +53,19 @@ func TestDropdownExposesSemanticAutomationSelection(t *testing.T) {
 		t.Fatalf("automation snapshot = %#v", node)
 	}
 }
+
+func TestOptionsMayContainMenuSyntax(t *testing.T) {
+	dd := NewUIDropdown(&foundation.Rect{Width: 120, Height: 30})
+	options := []string{"km/h", "R&D", `C:\temp`, "_private", "plain"}
+	dd.SetOptions(options)
+	for index, option := range options {
+		dd.SetSelectedIndex(index)
+		if got := dd.SelectedOption(); got != option {
+			t.Errorf("option %d = %q, want %q", index, got, option)
+		}
+	}
+	// FLTK counts a terminating item, and one more for every submenu.
+	if got := dd.Raw().Size(); got != len(options)+1 {
+		t.Fatalf("native menu size = %d, want %d", got, len(options)+1)
+	}
+}

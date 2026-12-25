@@ -56,7 +56,7 @@ func (dd *UIDropdown) SetOptions(options []string) {
 		// the parent widget callback when items have callbacks. Wire each item
 		// to the dropdown-level handler so real native popup selections notify
 		// consumers consistently.
-		dd.raw.Add(opt, func() { dd.selectOption(index) })
+		dd.raw.Add(fltk_bridge.EscapeMenuLabel(opt), func() { dd.selectOption(index) })
 	}
 	if len(options) > 0 {
 		dd.raw.SetValue(0)

@@ -141,3 +141,6 @@ int go_fltk_NativeFileChooser_type(const Fl_Native_File_Chooser* fileChooser) {
 void go_fltk_NativeFileChooser_set_type(Fl_Native_File_Chooser* fileChooser, int type) {
   fileChooser->type(type);
 }
+const char* go_fltk_NativeFileChooser_errmsg(const Fl_Native_File_Chooser* fileChooser) {
+  return fileChooser->errmsg();
+}
