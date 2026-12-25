@@ -7,7 +7,7 @@
   },
   "build": {
     "toolchain": "cmake+clang",
-    "date": "2026-08-04T18:20:47Z",
+    "date": "2026-12-25T03:43:55Z",
     "git_rev": "a9b1113516ffd15fc7602a6d425a317df30f4720"
   },
   "artifacts": {
@@ -20,6 +20,7 @@
       "libfltk_png.a",
       "libfltk_z.a"
     ],
-    "has_fl_config": true
+    "has_fl_config": true,
+    "include_sha256": "8af95be97f6e9d3bd2c855d27149eded9fda5b9bb6db0d375279590924e758bf"
   }
 }
