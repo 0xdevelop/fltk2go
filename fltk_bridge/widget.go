@@ -198,7 +198,12 @@ func (w *widget) SetPosition(x, y int) { C.go_fltk_Widget_set_position(w.ptr(), 
 func (w *widget) Resize(x, y, width, height int) {
 	C.go_fltk_Widget_resize(w.ptr(), C.int(x), C.int(y), C.int(width), C.int(height))
 }
-func (w *widget) Redraw()                  { C.go_fltk_Widget_redraw(w.ptr()) }
+func (w *widget) Redraw() { C.go_fltk_Widget_redraw(w.ptr()) }
+
+// RedrawWithBackground repaints the area of the widget including whatever lies
+// behind it. Use it when a widget without its own background changes, because
+// Redraw would paint over the previous content.
+func (w *widget) RedrawWithBackground()    { C.go_fltk_Widget_redraw_with_background(w.ptr()) }
 func (w *widget) Deactivate()              { C.go_fltk_Widget_deactivate(w.ptr()) }
 func (w *widget) IsActive() bool           { return C.go_fltk_Widget_active(w.ptr()) != 0 }
 func (w *widget) Activate()                { C.go_fltk_Widget_activate(w.ptr()) }
