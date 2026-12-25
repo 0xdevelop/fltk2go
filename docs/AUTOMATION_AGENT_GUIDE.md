@@ -18,6 +18,8 @@ When an app starts `automation.StartDebugServer`, agents can call:
 | `POST /mcp` + `fltk_click` | MCP-style click tool. |
 | `POST /mcp` + `fltk_set_text` | MCP-style text/selection tool. |
 | `POST /mcp` + `fltk_wait` | Wait until an automation id is registered. |
+| `GET /debug/automation/screenshot?id=...` | Render a control as PNG. Add `window=true` for its window. |
+| `POST /mcp` + `fltk_screenshot` | Render a control or its window as an MCP image. |
 
 Snapshots contain stable, agent-friendly fields:
 
@@ -117,6 +119,16 @@ curl -s -X POST http://127.0.0.1:8765/debug/automation/click \
 ```
 
 Read `input.preview.value` from the next snapshot to assert the result.
+
+### 5. Take a screenshot
+
+Render one control, or add `window=true` for the whole window that contains it:
+
+```shell
+curl -s 'http://127.0.0.1:8765/debug/automation/screenshot?id=examples.launcher.list&window=true' -o window.png
+```
+
+The app draws the image itself. It reads no screen content, so it needs no screen recording permission and works while the window is covered. On high-DPI displays the image is larger than the logical size reported in `bounds`. The MCP tool is `fltk_screenshot`, with the arguments `id` and `window`.
 
 ## MCP-style JSON-RPC workflow
 
