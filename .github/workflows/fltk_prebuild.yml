@@ -296,6 +296,13 @@ jobs:
           TARGET_ARCH: ${{ matrix.arch }}
         run: go run ./fltk_build/check_prebuild.go ./fltk_build/include_hash.go platform . "$TARGET_GOOS" "$TARGET_ARCH"
 
+      # Uses the runner this job already has, see test.yml.
+      - name: Test on macOS
+        if: runner.os == 'macOS'
+        run: |
+          go test -count=1 ./...
+          cd examples && go test -count=1 ./...
+
       - name: Link examples
         shell: bash
         run: |
