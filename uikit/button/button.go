@@ -3,6 +3,7 @@ package button
 import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/foundation"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -42,6 +43,43 @@ func (b *UIButton) SetBackgroundColor(rgb uint) {
 	if b != nil && b.raw != nil {
 		b.raw.SetColor(fltk_bridge.Color(rgb))
 	}
+}
+
+// Variant is the visual weight of a button.
+type Variant int
+
+const (
+	// Secondary is a neutral button for most actions.
+	Secondary Variant = iota
+	// Primary marks the main action of a view. Use one per view.
+	Primary
+	// Destructive marks an action that deletes or cannot be undone.
+	Destructive
+	// Plain has no outline, for toolbars and low priority actions.
+	Plain
+)
+
+// SetVariant styles the button from the current theme. It also works without
+// a theme, using the colors of the light theme.
+func (b *UIButton) SetVariant(variant Variant) *UIButton {
+	if b == nil || b.raw == nil {
+		return b
+	}
+	fill, pressed, text, box := theme.Surface, theme.Track, theme.Text, fltk_bridge.UP_BOX
+	switch variant {
+	case Primary:
+		fill, pressed, text = theme.Accent, theme.AccentPressed, theme.OnAccent
+	case Destructive:
+		fill, pressed, text = theme.Danger, theme.DangerPressed, theme.OnDanger
+	case Plain:
+		text, box = theme.AccentText, fltk_bridge.FLAT_BOX
+	}
+	b.raw.SetBox(box)
+	b.raw.SetColor(fltk_bridge.Color(theme.Color(fill)))
+	b.raw.SetSelectionColor(fltk_bridge.Color(theme.Color(pressed)))
+	b.raw.SetLabelColor(fltk_bridge.Color(theme.Color(text)))
+	b.raw.Redraw()
+	return b
 }
 
 func (b *UIButton) OnTouchUpInside(cb func()) {

@@ -1,17 +1,12 @@
 package tableview
 
 import (
+	"strconv"
+
 	"github.com/0xdevelop/fltk2go/foundation"
 	"github.com/0xdevelop/fltk2go/uikit/button"
 	"github.com/0xdevelop/fltk2go/uikit/tableview"
 	"github.com/0xdevelop/fltk2go/uikit/view"
-	"strconv"
-)
-
-const (
-	BLUE   uint = 0x42A5F500
-	GRAY   uint = 0x75757500
-	ORANGE uint = 0xFFA72600
 )
 
 type Server struct {
@@ -68,27 +63,24 @@ func (d *ServerDelegate) RowHeight(tv *tableview.TableView, row int) int { retur
 
 func BuildView(parent *view.UIView) view.Viewable {
 
-	tv, _ := tableview.New(50, 50, 700, 400)
+	tv, _ := tableview.New(24, 24, 760, 400)
 	dataSource := NewServerDataSource()
 	delegate := &ServerDelegate{}
-	tv.AddColumn(tableview.TableColumn{Identifier: "ID", Title: "ID", Width: 50})
-	tv.AddColumn(tableview.TableColumn{Identifier: "Name", Title: "Server Name", Width: 150})
-	tv.AddColumn(tableview.TableColumn{Identifier: "IP", Title: "IP Address", Width: 150})
-	tv.AddColumn(tableview.TableColumn{Identifier: "Location", Title: "Location", Width: 150})
-	tv.AddColumn(tableview.TableColumn{Identifier: "Status", Title: "Status", Width: 100})
+	tv.AddColumn(tableview.TableColumn{Identifier: "ID", Title: "ID", Width: 60})
+	tv.AddColumn(tableview.TableColumn{Identifier: "Name", Title: "Server Name", Width: 190})
+	tv.AddColumn(tableview.TableColumn{Identifier: "IP", Title: "IP Address", Width: 180})
+	tv.AddColumn(tableview.TableColumn{Identifier: "Location", Title: "Location", Width: 170})
+	tv.AddColumn(tableview.TableColumn{Identifier: "Status", Title: "Status", Width: 140})
 
 	tv.SetDataSource(dataSource)
 	tv.SetDelegate(delegate)
 	tv.SetEmptyMessage("No servers to display")
 
-	addBtn := button.NewUIButton(&foundation.Rect{X: 50, Y: 500, Width: 120, Height: 36}, "Add Server")
-	addBtn.SetBackgroundColor(BLUE)
+	addBtn := button.NewUIButton(&foundation.Rect{X: 24, Y: 440, Width: 120, Height: 36}, "Add Server").SetVariant(button.Primary)
 
-	removeBtn := button.NewUIButton(&foundation.Rect{X: 200, Y: 500, Width: 120, Height: 36}, "Remove Server")
-	removeBtn.SetBackgroundColor(ORANGE)
+	removeBtn := button.NewUIButton(&foundation.Rect{X: 156, Y: 440, Width: 120, Height: 36}, "Remove Server").SetVariant(button.Destructive)
 
-	refreshBtn := button.NewUIButton(&foundation.Rect{X: 350, Y: 500, Width: 120, Height: 36}, "Refresh")
-	refreshBtn.SetBackgroundColor(GRAY)
+	refreshBtn := button.NewUIButton(&foundation.Rect{X: 288, Y: 440, Width: 120, Height: 36}, "Refresh").SetVariant(button.Secondary)
 
 	addBtn.OnTouchUpInside(func() {
 		newServer := Server{

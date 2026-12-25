@@ -8,6 +8,7 @@ import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/foundation"
 	"github.com/0xdevelop/fltk2go/uikit/button"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -106,11 +107,11 @@ type tabItem struct {
 
 func defaultStyle() Style {
 	return Style{
-		BarBackground:     uint(fltk_bridge.ColorFromRgb(245, 245, 245)),
-		ContentBackground: uint(fltk_bridge.ColorFromRgb(255, 255, 255)),
-		NormalText:        uint(fltk_bridge.ColorFromRgb(51, 51, 51)),
-		ActiveText:        uint(fltk_bridge.ColorFromRgb(0, 122, 255)),
-		Indicator:         uint(fltk_bridge.ColorFromRgb(0, 122, 255)),
+		BarBackground:     theme.Or(theme.Surface, uint(fltk_bridge.ColorFromRgb(245, 245, 245))),
+		ContentBackground: theme.Or(theme.Background, uint(fltk_bridge.ColorFromRgb(255, 255, 255))),
+		NormalText:        theme.Or(theme.TextSecondary, uint(fltk_bridge.ColorFromRgb(51, 51, 51))),
+		ActiveText:        theme.Or(theme.Text, uint(fltk_bridge.ColorFromRgb(0, 122, 255))),
+		Indicator:         theme.Or(theme.Accent, uint(fltk_bridge.ColorFromRgb(0, 122, 255))),
 		FontSize:          13,
 		MinTabWidth:       defaultMinTabWidth,
 	}
@@ -255,6 +256,10 @@ func (tv *UITabView) SetAutomationID(id string) *UITabView {
 }
 
 // AddTab preserves the original convenience API and assigns a stable generated id.
+//
+// The content is resized to the area below the tab bar, and its children
+// scale with it. Create a container with its final frame before adding
+// children to it.
 func (tv *UITabView) AddTab(title string, content view.Viewable) {
 	if tv == nil {
 		return

@@ -5,6 +5,7 @@ import (
 	"github.com/0xdevelop/fltk2go/foundation"
 	"github.com/0xdevelop/fltk2go/uikit/colors"
 	"github.com/0xdevelop/fltk2go/uikit/label"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -35,8 +36,8 @@ func NewUINavigationBar(r *foundation.Rect) *UINavigationBar {
 
 	bar := &UINavigationBar{
 		raw:       g,
-		bgColor:   colors.Background.Rgb,
-		lineColor: colors.Gray0.Rgb,
+		bgColor:   theme.Or(theme.Surface, colors.Background.Rgb),
+		lineColor: theme.Or(theme.Border, colors.Gray0.Rgb),
 	}
 	bar.v.BindRaw(g)
 	g.SetColor(fltk_bridge.Color(bar.bgColor))

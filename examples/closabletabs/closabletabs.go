@@ -6,25 +6,23 @@ import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/foundation"
 	"github.com/0xdevelop/fltk2go/uikit"
+	"github.com/0xdevelop/fltk2go/uikit/label"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
 // BuildView 演示由应用控制关闭、排序和固定的标签页。
 func BuildView(parent *view.UIView) view.Viewable {
-	title := uikit.NewUILabel(&foundation.Rect{X: 32, Y: 24, Width: 696, Height: 32}, "Owner-controlled closable tabs")
-	title.SetFontSize(22)
+	title := label.NewUILabelWithOptions(&foundation.Rect{X: 32, Y: 24, Width: 696, Height: 32}, "Owner-controlled closable tabs", label.StyleFor(label.Title))
 	parent.AddSubview(title)
 
 	status := uikit.NewUILabel(&foundation.Rect{X: 32, Y: 66, Width: 240, Height: 28}, "Drag tabs; middle-click closes.")
-	status.SetFrame(fltk_bridge.FLAT_BOX)
-	status.SetBackgroundColor(uint(fltk_bridge.BACKGROUND_COLOR))
 	status.View().SetAutomationID("closable-tabs.status")
 	parent.AddSubview(status)
 
 	tabs := uikit.NewUITabView(&foundation.Rect{X: 32, Y: 110, Width: 696, Height: 300})
 	tabs.SetAutomationID("closable-tabs")
 	for index, name := range []string{"Local Shell", "Production", "Logs", "Staging", "Metrics", "Backups"} {
-		panel := uikit.NewUIGroup(&foundation.Rect{})
+		panel := uikit.NewUIGroup(&foundation.Rect{X: 32, Y: 150, Width: 696, Height: 260})
 		message := uikit.NewUILabel(&foundation.Rect{X: 52, Y: 190, Width: 656, Height: 36}, fmt.Sprintf("%s content", name))
 		message.SetFontSize(18)
 		panel.AddSubview(message)

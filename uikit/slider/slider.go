@@ -5,6 +5,7 @@ import (
 
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/foundation"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -20,8 +21,8 @@ func DefaultSliderStyle() SliderStyle {
 	return SliderStyle{
 		Type:           fltk_bridge.HOR_NICE_SLIDER,
 		BoxType:        fltk_bridge.ROUND_DOWN_BOX,
-		Color:          0xE0E0E000,
-		SelectionColor: 0x42A5F500,
+		Color:          theme.Or(theme.Track, 0xE0E0E000),
+		SelectionColor: theme.Or(theme.Accent, 0x42A5F500),
 		TextSize:       13,
 	}
 }

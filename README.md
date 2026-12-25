@@ -61,7 +61,7 @@
 
 | 目录 | 职责 |
 |---|---|
-| `uikit/` | 控件语义层，按控件分子包 |
+| `uikit/` | 控件语义层，按控件分子包。`uikit/theme` 是主题 |
 | `fltk_bridge/` | C ABI 与 cgo 绑定 |
 | `foundation/` | `Rect` 等基础值类型 |
 | `libs/` | 各平台预编译静态库与产物清单 |
@@ -117,6 +117,25 @@ func main() {
 ```
 
 控件从 `uikit/<控件>` 子包引入，也可以从 `uikit` 门面包统一引入。
+
+---
+
+## 主题
+
+```go
+theme.Apply(theme.Light())   // 在创建窗口和控件之前调用
+theme.Apply(theme.Dark())    // 运行中随时切换，已有控件自动跟随
+```
+
+主题按用途给颜色命名，例如 `theme.Accent`、`theme.Danger`。控件记录的是用途，不是固定颜色，所以切换时不需要逐个更新。
+
+- 自定义主题：复制 `theme.Light()` 或 `theme.Dark()`，改需要的颜色和圆角。在测试里调用 `Validate`，可以发现看不清的文字配色
+- 取色：`theme.Color(theme.Accent)` 的结果可以传给任何 uikit 颜色方法
+- 层级：`button.SetVariant` 区分主要、次要、危险和无边框按钮，`label.StyleFor` 区分标题、正文和说明，`group.NewUICard` 划分区域
+- 不调用 `Apply` 时，控件保持原来的外观
+- 主题占用 FLTK 留给应用的 16 个颜色编号（16–31）。应用自己也用这些编号时，不要启用主题
+
+示例见 `examples/theme`。
 
 ---
 

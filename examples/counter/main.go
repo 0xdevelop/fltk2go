@@ -7,11 +7,13 @@ import (
 
 	"examples/counter"
 	"github.com/0xdevelop/fltk2go"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/window"
 )
 
 func main() {
 	runtime.LockOSThread()
+	theme.Apply(theme.Light())
 
 	win := window.NewUIWindow(600, 400, "Counter")
 	root := win.RootView()

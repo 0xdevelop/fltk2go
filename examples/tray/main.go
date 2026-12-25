@@ -11,6 +11,7 @@ import (
 	"github.com/0xdevelop/fltk2go"
 	"github.com/0xdevelop/fltk2go/uikit/appevent"
 	"github.com/0xdevelop/fltk2go/uikit/menubar"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	uiTray "github.com/0xdevelop/fltk2go/uikit/tray"
 	"github.com/0xdevelop/fltk2go/uikit/window"
 )
@@ -24,6 +25,7 @@ func main() {
 
 func runTray() error {
 	runtime.LockOSThread()
+	theme.Apply(theme.Light())
 	if !fltk2go.Lock() {
 		return fmt.Errorf("FLTK lock failed")
 	}

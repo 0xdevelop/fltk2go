@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -106,9 +107,9 @@ func New(x, y, width, height int, orientation Orientation) *SplitView {
 		orientation:   orientation,
 		model:         newLayoutModel(extent, 6),
 		resizable:     true,
-		dividerNormal: fltk_bridge.Color(0xDDDDDD00),
-		dividerHover:  fltk_bridge.Color(0xCCCCCC00),
-		dividerActive: fltk_bridge.Color(0xAAAAAA00),
+		dividerNormal: fltk_bridge.Color(theme.Or(theme.Border, 0xDDDDDD00)),
+		dividerHover:  fltk_bridge.Color(theme.Or(theme.Accent, 0xCCCCCC00)),
+		dividerActive: fltk_bridge.Color(theme.Or(theme.AccentPressed, 0xAAAAAA00)),
 	}
 	sv.model.setMinimumSizes(50, 50)
 

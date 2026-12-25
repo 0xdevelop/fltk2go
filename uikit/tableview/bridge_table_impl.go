@@ -2,6 +2,7 @@ package tableview
 
 import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 )
 
 // bridgeTableImpl 实现了 BridgeTable 接口，使用 fltk_bridge.TableRow 作为底层实现
@@ -23,11 +24,11 @@ func newBridgeTableImpl(x, y, w, h int) *bridgeTableImpl {
 	table := fltk_bridge.NewTableRow(x, y, w, h)
 
 	// 设置初始属性
-	table.SetColumnCount(1)                       // 默认1列，可根据需要调整
-	table.SetColumnWidthAll(w)                    // 单列默认占满可用宽度，避免示例行挤在左侧
-	table.EnableColumnHeaders()                   // 启用列头
-	table.SetColumnHeaderHeight(30)               // 列头高度
-	table.SetColor(fltk_bridge.Color(0xFFFFFF00)) // 白色背景
+	table.SetColumnCount(1)                                              // 默认1列，可根据需要调整
+	table.SetColumnWidthAll(w)                                           // 单列默认占满可用宽度，避免示例行挤在左侧
+	table.EnableColumnHeaders()                                          // 启用列头
+	table.SetColumnHeaderHeight(30)                                      // 列头高度
+	table.SetColor(fltk_bridge.Color(theme.Or(theme.Field, 0xFFFFFF00))) // 白色背景
 
 	// 创建 bridgeTableImpl 实例
 	bt := &bridgeTableImpl{

@@ -3,6 +3,7 @@ package group
 import (
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/foundation"
+	"github.com/0xdevelop/fltk2go/uikit/theme"
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
@@ -25,6 +26,15 @@ func NewUIGroup(r *foundation.Rect) *UIGroup {
 	g := &UIGroup{raw: raw}
 	g.v.BindRaw(raw)
 	g.v.SetAutomationRole("group")
+	return g
+}
+
+// NewUICard creates a container that sets related controls apart from the
+// background with a filled, outlined box. It follows the theme.
+func NewUICard(r *foundation.Rect) *UIGroup {
+	g := NewUIGroup(r)
+	g.raw.SetBox(fltk_bridge.BORDER_BOX)
+	g.raw.SetColor(fltk_bridge.Color(theme.Color(theme.Surface)))
 	return g
 }
 
