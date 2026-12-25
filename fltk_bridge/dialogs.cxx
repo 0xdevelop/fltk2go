@@ -7,6 +7,7 @@
 #include <FL/fl_ask.H>
 
 #include <cstring>
+#include <string>
 
 
 void go_fltk_message_box(const char *title, const char* message) {
@@ -44,6 +45,28 @@ static Fl_Button* find_button(Fl_Group* group, const char* label) {
     }
   }
   return nullptr;
+}
+
+static void collect_buttons(Fl_Group* group, std::string& labels) {
+  for (int i = 0; i < group->children(); i++) {
+    Fl_Widget* child = group->child(i);
+    if (!child->visible()) continue;
+    if (Fl_Group* nested = child->as_group()) {
+      collect_buttons(nested, labels);
+    } else if (dynamic_cast<Fl_Button*>(child) && child->label() && *child->label()) {
+      labels += '\n';
+      labels += child->label();
+    }
+  }
+}
+
+char* go_fltk_modal_info(void) {
+  Fl_Window* window = Fl::modal();
+  if (!window) return nullptr;
+  std::string info = window->label() ? window->label() : "";
+  for (char& c : info) if (c == '\n') c = ' ';
+  collect_buttons(window, info);
+  return strdup(info.c_str());
 }
 
 int go_fltk_press_modal_button(const char* label) {

@@ -16,6 +16,8 @@ GET  /healthz
 GET  /debug/automation/snapshot
 POST /debug/automation/click
 POST /debug/automation/set_text
+POST /debug/automation/dialog
+GET  /debug/automation/screenshot
 POST /mcp
 ```
 
@@ -39,14 +41,14 @@ From the repository root, keep local tooling under `tmp/` when possible:
 ```shell
 mkdir -p tmp/playwright
 cd tmp/playwright
-npm init -y
-npm install -D @playwright/test
+bun init -y
+bun add -d @playwright/test
 ```
 
 You do not need browser binaries for pure HTTP/API tests. If you also want browser screenshots or a browser UI, run:
 
 ```shell
-npx playwright install chromium
+bunx playwright install chromium
 ```
 
 ## Start the examples app manually
@@ -102,7 +104,13 @@ async function snapshot(api: ReturnType<typeof request.newContext> extends Promi
 }
 
 function findNode(nodes: AutomationNode[], id: string): AutomationNode {
-  const node = nodes.find((n) => n.id === id);
+  const search = (list: AutomationNode[]): AutomationNode | undefined => {
+    for (const node of list) {
+      const found = node.id === id ? node : search(node.children ?? []);
+      if (found) return found;
+    }
+  };
+  const node = search(nodes);
   if (!node) throw new Error(`missing automation node: ${id}`);
   return node;
 }
@@ -112,6 +120,11 @@ test('counter increments through semantic automation', async () => {
 
   const health = await api.get(`${BASE}/healthz`);
   expect(await health.json()).toEqual({ debug: true, ok: true });
+
+  const select = await api.post(`${BASE}/debug/automation/set_text`, {
+    data: { id: 'examples.launcher.list', text: 'Counter' },
+  });
+  expect(select.ok()).toBeTruthy();
 
   let tree = await snapshot(api);
   expect(findNode(tree.nodes, 'counter.increment').actions).toContain('click');
@@ -133,7 +146,7 @@ Run it:
 
 ```shell
 cd tmp/playwright
-FLTK2GO_AUTOMATION_URL=http://127.0.0.1:8765 npx playwright test fltk2go-automation.spec.ts
+FLTK2GO_AUTOMATION_URL=http://127.0.0.1:8765 bunx playwright test fltk2go-automation.spec.ts
 ```
 
 ## MCP-style Playwright helper
@@ -184,8 +197,13 @@ test('switch to Input and verify preview through MCP tools', async () => {
   expect(result.isError).toBe(false);
 
   result = await mcpTool(api, 'fltk_snapshot', {});
-  const nodes = result.structuredContent.nodes;
-  const preview = nodes.find((n: any) => n.id === 'input.preview');
+  const find = (nodes: any[], id: string): any => {
+    for (const node of nodes) {
+      const found = node.id === id ? node : find(node.children ?? [], id);
+      if (found) return found;
+    }
+  };
+  const preview = find(result.structuredContent.nodes, 'input.preview');
   expect(preview.value).toContain('Text: hello');
   expect(preview.value).toContain('Integer: 42');
 
@@ -198,11 +216,14 @@ test('switch to Input and verify preview through MCP tools', async () => {
 For local development it is often simpler to start the app manually. For CI or a one-command test, Playwright can spawn the app:
 
 ```ts
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { resolve } from 'node:path';
 import { request, test as base, expect } from '@playwright/test';
 
 const PORT = process.env.FLTK2GO_AUTOMATION_PORT ?? '8765';
 const BASE = `http://127.0.0.1:${PORT}`;
+const EXAMPLES = '../../examples';
+const BINARY = resolve(process.platform === 'win32' ? 'examples-app.exe' : 'examples-app');
 
 let app: ChildProcessWithoutNullStreams | undefined;
 
@@ -226,8 +247,11 @@ async function waitForHealth(timeoutMs = 15000) {
 }
 
 base.beforeAll(async () => {
-  app = spawn('go', ['run', '.'], {
-    cwd: '../../examples',
+  base.setTimeout(300_000); // The first build compiles the C++ bridge.
+  // Do not start the app with `go run`: stopping it leaves the app running.
+  execFileSync('go', ['build', '-o', BINARY, '.'], { cwd: EXAMPLES });
+  app = spawn(BINARY, [], {
+    cwd: EXAMPLES,
     env: {
       ...process.env,
       FLTK2GO_AUTOMATION_DEBUG: '1',
@@ -251,13 +275,14 @@ base('app is healthy', async () => {
 });
 ```
 
-Adjust `cwd` for your test directory layout. Leave `GOCACHE` at its default; Go rejects relative cache paths.
+Adjust `EXAMPLES` for your test directory layout. Leave `GOCACHE` at its default; Go rejects relative cache paths.
 
 ## Recommended test cases
 
 A compact smoke suite should cover:
 
 1. **Counter**
+   - set `examples.launcher.list` to `Counter`;
    - snapshot has `counter.increment` with `click` action;
    - click it;
    - assert `counter.title.value` changes.

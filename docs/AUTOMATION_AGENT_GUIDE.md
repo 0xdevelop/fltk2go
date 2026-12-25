@@ -14,14 +14,16 @@ When an app starts `automation.StartDebugServer`, agents can call:
 | `GET /debug/automation/snapshot` | Read the current automation tree. |
 | `POST /debug/automation/click` | Invoke a semantic click by automation id. |
 | `POST /debug/automation/set_text` | Set text, or select a launcher item that exposes text selection. |
+| `POST /debug/automation/dialog` | Press a button of the open modal dialog, or close it. |
 | `POST /mcp` + `fltk_snapshot` | MCP-style snapshot tool. |
 | `POST /mcp` + `fltk_click` | MCP-style click tool. |
 | `POST /mcp` + `fltk_set_text` | MCP-style text/selection tool. |
 | `POST /mcp` + `fltk_wait` | Wait until an automation id is registered. |
+| `POST /mcp` + `fltk_dialog` | MCP-style dialog tool. |
 | `GET /debug/automation/screenshot?id=...` | Render a control as PNG. Add `window=true` for its window. |
 | `POST /mcp` + `fltk_screenshot` | Render a control or its window as an MCP image. |
 
-Snapshots contain stable, agent-friendly fields:
+Nodes form a tree. A control inside a container is listed in the `children` of that container, so search recursively. Nodes contain stable, agent-friendly fields:
 
 ```json
 {
@@ -90,6 +92,8 @@ curl -s http://127.0.0.1:8765/debug/automation/snapshot
 
 ### 3. Click a button
 
+The launcher starts with another example, so select `Counter` first (see step 4).
+
 ```shell
 curl -s -X POST http://127.0.0.1:8765/debug/automation/click \
   -H 'Content-Type: application/json' \
@@ -129,6 +133,24 @@ curl -s 'http://127.0.0.1:8765/debug/automation/screenshot?id=examples.launcher.
 ```
 
 The app draws the image itself. It reads no screen content, so it needs no screen recording permission and works while the window is covered. On high-DPI displays the image is larger than the logical size reported in `bounds`. The MCP tool is `fltk_screenshot`, with the arguments `id` and `window`.
+
+### 6. Answer a dialog
+
+A click that opens a modal dialog does not return until the dialog closes. The request then fails with the code `action_blocking`, but the click did happen, so do not repeat it. The next snapshot describes the dialog:
+
+```json
+{"nodes": [], "dialog": {"title": "Unsaved changes", "buttons": ["Discard", "Save", "Cancel"]}}
+```
+
+Press one of its buttons, or send `{}` to close the dialog:
+
+```shell
+curl -s -X POST http://127.0.0.1:8765/debug/automation/dialog \
+  -H 'Content-Type: application/json' \
+  -d '{"button":"Save"}'
+```
+
+This covers dialogs drawn by FLTK. System dialogs such as file choosers cannot be operated this way. The MCP tool is `fltk_dialog`, with the optional argument `button`.
 
 ## MCP-style JSON-RPC workflow
 
@@ -235,7 +257,7 @@ Suggested Claude Code loop:
 Example verification task:
 
 ```text
-Use the automation bridge to verify that clicking counter.increment changes counter.title.value from Clicked 0 count to Clicked 1 count. Then switch examples.launcher.list to Input, fill input.text with hello, click input.update_preview, and verify input.preview.value contains Text: hello.
+Use the automation bridge to select Counter in examples.launcher.list and verify that clicking counter.increment changes counter.title.value from Clicked 0 count to Clicked 1 count. Then switch examples.launcher.list to Input, fill input.text with hello, click input.update_preview, and verify input.preview.value contains Text: hello.
 ```
 
 ## Codex usage pattern
@@ -274,11 +296,15 @@ def snapshot_nodes():
     return result["structuredContent"]["nodes"]
 
 def find_node(node_id):
-    for node in snapshot_nodes():
+    pending = snapshot_nodes()
+    while pending:
+        node = pending.pop()
         if node.get("id") == node_id:
             return node
+        pending += node.get("children", [])
     raise AssertionError(f"missing node: {node_id}")
 
+mcp_tool("fltk_set_text", {"id": "examples.launcher.list", "text": "Counter"})
 mcp_tool("fltk_click", {"id": "counter.increment"})
 assert "Clicked" in find_node("counter.title")["value"]
 ```
@@ -340,6 +366,10 @@ Use either `Slider & Progress` or the HTML title `Slider &amp; Progress` when se
 ### `/debug/automation/snapshot` times out
 
 If snapshot returns `ui_dispatch_timeout`, the app may not be processing the FLTK event loop. Make sure the app called `runtime.LockOSThread()`, started the debug server before `fltk2go.Run()`, and called `fltk_bridge.Lock()` before using `Fl::awake()` from HTTP goroutines.
+
+### `action_blocking`
+
+The action started but has not returned, usually because it opened a dialog. Read `dialog` in the next snapshot and answer it with `fltk_dialog`.
 
 ### `node_not_found`
 

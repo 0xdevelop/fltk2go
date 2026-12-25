@@ -46,6 +46,14 @@ type Config struct {
 
 type SnapshotResponse struct {
 	Nodes []view.AutomationNode `json:"nodes"`
+	// Dialog is the open modal dialog, if there is one.
+	Dialog *DialogInfo `json:"dialog,omitempty"`
+}
+
+// DialogInfo describes an open modal dialog.
+type DialogInfo struct {
+	Title   string   `json:"title"`
+	Buttons []string `json:"buttons"`
 }
 
 type AutomationError struct {
@@ -86,6 +94,7 @@ func StartDebugServer(cfg Config) (*Server, error) {
 	mux.HandleFunc("/debug/automation/snapshot", s.handleSnapshot)
 	mux.HandleFunc("/debug/automation/click", s.handleClick)
 	mux.HandleFunc("/debug/automation/set_text", s.handleSetText)
+	mux.HandleFunc("/debug/automation/dialog", s.handleDialog)
 	mux.HandleFunc("/debug/automation/screenshot", s.handleScreenshot)
 	mux.HandleFunc("/mcp", s.handleMCP)
 	s.httpServer = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
@@ -120,14 +129,63 @@ func (s *Server) handleSnapshot(w http.ResponseWriter, r *http.Request) {
 	if !allowMethod(w, r, http.MethodGet) {
 		return
 	}
-	nodes, err := runOnUIThread(r.Context(), s, func() ([]view.AutomationNode, error) {
-		return view.AutomationSnapshot(), nil
-	})
+	snapshot, err := s.snapshot(r.Context())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, ActionResponse{OK: false, Error: automationError(err, "")})
 		return
 	}
-	writeJSON(w, http.StatusOK, SnapshotResponse{Nodes: nodes})
+	writeJSON(w, http.StatusOK, snapshot)
+}
+
+func (s *Server) snapshot(ctx context.Context) (SnapshotResponse, error) {
+	return runOnUIThread(ctx, s, func() (SnapshotResponse, error) {
+		response := SnapshotResponse{Nodes: view.AutomationSnapshot()}
+		if title, buttons, ok := fltk_bridge.ModalDialog(); ok {
+			response.Dialog = &DialogInfo{Title: title, Buttons: buttons}
+		}
+		return response, nil
+	})
+}
+
+var (
+	errNoDialog       = errors.New("no modal dialog is open")
+	errDialogButton   = errors.New("the modal dialog has no such enabled button")
+	errActionBlocking = errors.New("the action started but has not returned, for example because it opened a dialog")
+)
+
+// answerDialog presses a button of the open modal dialog, or closes the dialog
+// if button is empty.
+func (s *Server) answerDialog(ctx context.Context, button string) error {
+	_, err := runOnUIThread(ctx, s, func() (struct{}, error) {
+		if _, _, open := fltk_bridge.ModalDialog(); !open {
+			return struct{}{}, errNoDialog
+		}
+		if button == "" {
+			fltk_bridge.CloseModal()
+		} else if !fltk_bridge.PressModalButton(button) {
+			return struct{}{}, errDialogButton
+		}
+		return struct{}{}, nil
+	})
+	return err
+}
+
+func (s *Server) handleDialog(w http.ResponseWriter, r *http.Request) {
+	if !allowMethod(w, r, http.MethodPost) {
+		return
+	}
+	var req struct {
+		Button string `json:"button"`
+	}
+	err := decodeJSON(r, &req)
+	if err == nil {
+		err = s.answerDialog(r.Context(), req.Button)
+	}
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, ActionResponse{OK: false, Error: automationError(err, "")})
+		return
+	}
+	writeJSON(w, http.StatusOK, ActionResponse{OK: true})
 }
 
 func (s *Server) handleClick(w http.ResponseWriter, r *http.Request) {
@@ -280,6 +338,13 @@ func toolsList() []map[string]any {
 			}),
 		},
 		{
+			"name":        "fltk_dialog",
+			"description": "Press a button of the open modal dialog, or close the dialog if no button is given. fltk_snapshot reports the open dialog and its buttons. System dialogs such as file choosers are not covered.",
+			"inputSchema": objectSchema([]string{}, map[string]any{
+				"button": map[string]any{"type": "string", "description": "Button label, exactly as in the snapshot"},
+			}),
+		},
+		{
 			"name":        "fltk_screenshot",
 			"description": "Render a control, or the window that contains it, as a PNG. Works while the window is covered and needs no screen recording permission.",
 			"inputSchema": objectSchema([]string{"id"}, map[string]any{
@@ -316,13 +381,11 @@ func (s *Server) callTool(ctx context.Context, raw json.RawMessage) map[string]a
 
 	switch req.Name {
 	case "fltk_snapshot":
-		nodes, err := runOnUIThread(ctx, s, func() ([]view.AutomationNode, error) {
-			return view.AutomationSnapshot(), nil
-		})
+		snapshot, err := s.snapshot(ctx)
 		if err != nil {
 			return toolError(err, "")
 		}
-		return toolOK(SnapshotResponse{Nodes: nodes})
+		return toolOK(snapshot)
 	case "fltk_click":
 		var args struct {
 			ID string `json:"id"`
@@ -348,6 +411,17 @@ func (s *Server) callTool(ctx context.Context, raw json.RawMessage) map[string]a
 			return struct{}{}, view.AutomationSetText(args.ID, args.Text)
 		}); err != nil {
 			return toolError(err, args.ID)
+		}
+		return toolOK(ActionResponse{OK: true})
+	case "fltk_dialog":
+		var args struct {
+			Button string `json:"button"`
+		}
+		if err := json.Unmarshal(req.Arguments, &args); err != nil {
+			return toolError(err, "")
+		}
+		if err := s.answerDialog(ctx, args.Button); err != nil {
+			return toolError(err, "")
 		}
 		return toolOK(ActionResponse{OK: true})
 	case "fltk_screenshot":
@@ -430,12 +504,13 @@ func runOnUIThread[T any](ctx context.Context, s *Server, fn func() (T, error)) 
 		value T
 		err   error
 	}
-	var canceled atomic.Bool
+	var canceled, started atomic.Bool
 	done := make(chan result, 1)
 	if ok := fltk_bridge.Awake(func() {
 		if canceled.Load() {
 			return
 		}
+		started.Store(true)
 		value, err := fn()
 		done <- result{value: value, err: err}
 	}); !ok {
@@ -455,6 +530,9 @@ func runOnUIThread[T any](ctx context.Context, s *Server, fn func() (T, error)) 
 	case <-timer.C:
 		canceled.Store(true)
 		var zero T
+		if started.Load() {
+			return zero, errActionBlocking
+		}
 		return zero, errors.New("timed out waiting for FLTK event loop automation action")
 	}
 }
@@ -473,6 +551,12 @@ func automationError(err error, id string) *AutomationError {
 		code = "action_unsupported"
 	case errors.Is(err, fltk_bridge.ErrCaptureFailed), errors.Is(err, fltk_bridge.ErrDestroyed):
 		code = "capture_failed"
+	case errors.Is(err, errNoDialog):
+		code = "dialog_not_found"
+	case errors.Is(err, errDialogButton):
+		code = "button_not_found"
+	case errors.Is(err, errActionBlocking):
+		code = "action_blocking"
 	case errors.Is(err, context.Canceled):
 		code = "request_canceled"
 	case errors.Is(err, context.DeadlineExceeded):
