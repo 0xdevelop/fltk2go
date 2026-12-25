@@ -7,6 +7,11 @@
 // 脚本侧就是不存在，而不是能用但没写文档。
 package uikit_catalog
 
+import (
+	"strconv"
+	"strings"
+)
+
 // ValueType 是属性与回调参数的类型，决定 TS 侧类型与 Go 侧转换方式。
 type ValueType string
 
@@ -25,6 +30,8 @@ const (
 	ValueStringList ValueType = "stringList"
 	// ValueIndex 对应 TS 的 number 与 Go 的 int，用于下标这类天然整数。
 	ValueIndex ValueType = "index"
+	// ValueEnum 对应 TS 的字符串联合类型，可选值及其 Go 写法见 Prop.Choices。
+	ValueEnum ValueType = "enum"
 )
 
 // GoType 返回该类型在 Go 侧的写法。
@@ -92,6 +99,28 @@ type Prop struct {
 	Setter string
 	// Required 为真时，声明里缺这个属性即报错。
 	Required bool
+	// Choices 是 ValueEnum 的可选值，其他类型留空。
+	Choices []Choice
+}
+
+// Choice 是枚举属性的一个可选值。
+type Choice struct {
+	// Name 是 TS 侧的字符串。
+	Name string
+	// Go 是传给 Setter 的表达式，只能引用控件自己的包。
+	Go string
+}
+
+// TypeScriptType 返回该属性在 TS 侧的写法。
+func (p Prop) TypeScriptType() string {
+	if p.Type != ValueEnum {
+		return p.Type.TypeScriptType()
+	}
+	names := make([]string, len(p.Choices))
+	for i, choice := range p.Choices {
+		names[i] = strconv.Quote(choice.Name)
+	}
+	return strings.Join(names, " | ")
 }
 
 // CallbackArg 是事件回调传给脚本的一个参数。
@@ -145,6 +174,18 @@ var Controls = []Control{
 		},
 		Props: []Prop{
 			{Name: "text", Type: ValueString, Setter: "SetText", Required: true},
+			// textStyle 设置整套样式，必须排在单项样式前面。
+			{Name: "textStyle", Type: ValueEnum, Setter: "ApplyStyle", Choices: []Choice{
+				{Name: "body", Go: "label.StyleFor(label.Body)"},
+				{Name: "caption", Go: "label.StyleFor(label.Caption)"},
+				{Name: "heading", Go: "label.StyleFor(label.Heading)"},
+				{Name: "title", Go: "label.StyleFor(label.Title)"},
+			}},
+			{Name: "alignment", Type: ValueEnum, Setter: "SetAlignment", Choices: []Choice{
+				{Name: "left", Go: "label.AlignLeft"},
+				{Name: "center", Go: "label.AlignCenter"},
+				{Name: "right", Go: "label.AlignRight"},
+			}},
 			{Name: "fontSize", Type: ValuePixel, Setter: "SetFontSize"},
 			{Name: "textColor", Type: ValueColor, Setter: "SetTextColor"},
 		},
@@ -160,6 +201,13 @@ var Controls = []Control{
 		},
 		Props: []Prop{
 			{Name: "title", Type: ValueString, Setter: "SetTitle", Required: true},
+			// variant 设置整套颜色，必须排在单项颜色前面。
+			{Name: "variant", Type: ValueEnum, Setter: "SetVariant", Choices: []Choice{
+				{Name: "secondary", Go: "button.Secondary"},
+				{Name: "primary", Go: "button.Primary"},
+				{Name: "destructive", Go: "button.Destructive"},
+				{Name: "plain", Go: "button.Plain"},
+			}},
 			{Name: "backgroundColor", Type: ValueColor, Setter: "SetBackgroundColor"},
 			{Name: "titleColor", Type: ValueColor, Setter: "SetTitleColor"},
 		},
@@ -333,6 +381,10 @@ var Controls = []Control{
 			Args: []ConstructorArg{rectArg(), {Literal: "stackview.AxisVertical"}},
 		},
 		Props: []Prop{
+			{Name: "axis", Type: ValueEnum, Setter: "SetAxis", Choices: []Choice{
+				{Name: "vertical", Go: "stackview.AxisVertical"},
+				{Name: "horizontal", Go: "stackview.AxisHorizontal"},
+			}},
 			{Name: "spacing", Type: ValuePixel, Setter: "SetSpacing"},
 			{Name: "margin", Type: ValuePixel, Setter: "SetMargin"},
 		},

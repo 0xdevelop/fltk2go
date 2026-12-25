@@ -55,6 +55,7 @@ func (s *UIStackView) AddArrangedSubview(child view.Viewable) {
 	}
 	s.raw.Add(cv.Raw())
 	cv.BindHost(s.raw)
+	s.v.AddAutomationChild(child)
 }
 
 func (s *UIStackView) SetAxis(axis Axis) {

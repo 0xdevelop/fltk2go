@@ -1,5 +1,7 @@
 // Package uikit_generator 把界面声明文档翻译成调用 uikit 的 Go 源码。
 //
+// 支持哪些控件、属性和事件，全部由 uikit_catalog 决定，本包不按控件写分支。
+//
 // 翻译只发生在构建期。生成的代码与手写的 uikit 调用没有区别：没有解释器，
 // 没有中间层，也没有反射。
 //
@@ -13,10 +15,15 @@ import (
 	"fmt"
 	"go/format"
 	"go/token"
-	"sort"
+	"maps"
+	"math"
+	"path"
+	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/0xdevelop/fltk2go/uikit_catalog"
 	"github.com/0xdevelop/fltk2go/uikit_declaration"
 )
 
@@ -32,11 +39,22 @@ type Options struct {
 
 // widget 是一个控件在生成代码中的全部信息。
 type widget struct {
+	control    uikit_catalog.Control
 	fieldName  string // 生成结构体里的字段名
 	varName    string // 生成函数里的局部变量名
-	goType     string // 字段类型
+	attach     string // 把控件挂到父控件上的调用
 	statements []string
-	handler    string // 事件处理函数名，空表示没有
+	handlers   []handler
+}
+
+func (w widget) goType() string {
+	return "*" + w.control.GoPackageName + "." + w.control.GoType
+}
+
+// handler 是业务要实现的一个事件处理函数。
+type handler struct {
+	name   string
+	params string
 }
 
 // Generate 产出格式化后的 Go 源码。
@@ -79,43 +97,99 @@ func Generate(options Options) ([]byte, error) {
 	return formatted, nil
 }
 
-func buildWidgets(children []uikit_declaration.Node, viewName string) ([]widget, error) {
-	seen := make(map[string]struct{}, len(children))
-	fields := make(map[string]string, len(children))
-	variables := make(map[string]string, len(children))
-	widgets := make([]widget, 0, len(children))
-
-	for _, child := range children {
-		if child.ID == "" {
-			return nil, fmt.Errorf("uikit_generator: %s node has empty id", child.Kind)
-		}
-		if _, duplicate := seen[child.ID]; duplicate {
-			return nil, fmt.Errorf("uikit_generator: duplicate id %q", child.ID)
-		}
-		seen[child.ID] = struct{}{}
-
-		w, err := buildWidget(child)
-		if err != nil {
-			return nil, err
-		}
-		if previous, duplicate := fields[w.fieldName]; duplicate {
-			return nil, fmt.Errorf("uikit_generator: node id %q conflicts with %q at Go field %q", child.ID, previous, w.fieldName)
-		}
-		if previous, duplicate := variables[w.varName]; duplicate {
-			return nil, fmt.Errorf("uikit_generator: node id %q conflicts with %q at Go variable %q", child.ID, previous, w.varName)
-		}
-		if w.varName == viewName || w.varName == viewName+"Handlers" {
-			return nil, fmt.Errorf("uikit_generator: node id %q conflicts with window type name %q", child.ID, w.varName)
-		}
-		fields[w.fieldName] = child.ID
-		variables[w.varName] = child.ID
-		widgets = append(widgets, w)
-	}
-
-	return widgets, nil
+// builder 收集一个窗口里的全部控件，并保证生成的名字不冲突。
+type builder struct {
+	viewName  string
+	widgets   []widget
+	ids       map[string]struct{}
+	fields    map[string]string
+	variables map[string]string
+	handlers  map[string]handler
 }
 
-func buildWidget(node uikit_declaration.Node) (widget, error) {
+func buildWidgets(children []uikit_declaration.Node, viewName string) ([]widget, error) {
+	b := &builder{
+		viewName:  viewName,
+		ids:       map[string]struct{}{},
+		fields:    map[string]string{},
+		variables: map[string]string{},
+		handlers:  map[string]handler{},
+	}
+	if err := b.addAll(children, "parent.AddSubview"); err != nil {
+		return nil, err
+	}
+
+	// 局部变量会遮住同名的包，遮住后续调用就无法编译。
+	for _, w := range b.widgets {
+		if id, conflict := b.variables[w.control.GoPackageName]; conflict {
+			return nil, fmt.Errorf("uikit_generator: node id %q generates reserved Go variable %q", id, w.control.GoPackageName)
+		}
+	}
+	return b.widgets, nil
+}
+
+func (b *builder) addAll(nodes []uikit_declaration.Node, addMethod string) error {
+	for _, node := range nodes {
+		if err := b.add(node, addMethod); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *builder) add(node uikit_declaration.Node, addMethod string) error {
+	control, ok := uikit_catalog.Lookup(string(node.Kind))
+	if !ok {
+		return fmt.Errorf("uikit_generator: unsupported kind %q (supported: %s)", node.Kind, supportedKinds())
+	}
+	if node.ID == "" {
+		return fmt.Errorf("uikit_generator: %s node has empty id", node.Kind)
+	}
+	if _, duplicate := b.ids[node.ID]; duplicate {
+		return fmt.Errorf("uikit_generator: duplicate id %q", node.ID)
+	}
+	b.ids[node.ID] = struct{}{}
+	if len(node.Children) > 0 && !control.Container {
+		return fmt.Errorf("uikit_generator: node %q: %s cannot have children", node.ID, node.Kind)
+	}
+
+	w, err := buildWidget(control, node)
+	if err != nil {
+		return err
+	}
+	if previous, duplicate := b.fields[w.fieldName]; duplicate {
+		return fmt.Errorf("uikit_generator: node id %q conflicts with %q at Go field %q", node.ID, previous, w.fieldName)
+	}
+	if previous, duplicate := b.variables[w.varName]; duplicate {
+		return fmt.Errorf("uikit_generator: node id %q conflicts with %q at Go variable %q", node.ID, previous, w.varName)
+	}
+	if w.varName == b.viewName || w.varName == b.viewName+"Handlers" {
+		return fmt.Errorf("uikit_generator: node id %q conflicts with window type name %q", node.ID, w.varName)
+	}
+	for _, h := range w.handlers {
+		if previous, exists := b.handlers[h.name]; exists && previous.params != h.params {
+			return fmt.Errorf("uikit_generator: node %q: handler %s(%s) is also used as %s(%s)",
+				node.ID, h.name, h.params, previous.name, previous.params)
+		}
+		b.handlers[h.name] = h
+	}
+	b.fields[w.fieldName] = node.ID
+	b.variables[w.varName] = node.ID
+	w.attach = fmt.Sprintf("%s(%s)", addMethod, w.varName)
+	b.widgets = append(b.widgets, w)
+
+	return b.addAll(node.Children, w.varName+"."+control.AddChildMethod)
+}
+
+func supportedKinds() string {
+	kinds := make([]string, len(uikit_catalog.Controls))
+	for i, control := range uikit_catalog.Controls {
+		kinds[i] = control.Kind
+	}
+	return strings.Join(kinds, ", ")
+}
+
+func buildWidget(control uikit_catalog.Control, node uikit_declaration.Node) (widget, error) {
 	fieldName, err := exportedName(node.ID)
 	if err != nil {
 		return widget{}, fmt.Errorf("uikit_generator: node id %q: %w", node.ID, err)
@@ -125,83 +199,206 @@ func buildWidget(node uikit_declaration.Node) (widget, error) {
 		return widget{}, fmt.Errorf("uikit_generator: node id %q generates reserved Go variable %q", node.ID, varName)
 	}
 	switch varName {
-	case "parent", "handlers", "foundation", "view", "label", "button", "uint":
+	case "parent", "handlers", "foundation", "view", "label", "button", "uint", "string":
 		return widget{}, fmt.Errorf("uikit_generator: node id %q generates reserved Go variable %q", node.ID, varName)
 	}
 
-	switch node.Kind {
-	case uikit_declaration.KindLabel:
-		var props uikit_declaration.LabelProps
-		if err := decodeProps(node, &props); err != nil {
-			return widget{}, err
+	fail := func(err error) (widget, error) {
+		return widget{}, fmt.Errorf("uikit_generator: node %q (%s): %w", node.ID, node.Kind, err)
+	}
+	props, err := decodeProps(control, node.Props)
+	if err != nil {
+		return fail(err)
+	}
+
+	w := widget{control: control, fieldName: fieldName, varName: varName}
+	constructor, consumed, err := renderConstructor(control, props)
+	if err != nil {
+		return fail(err)
+	}
+	w.statements = append(w.statements,
+		fmt.Sprintf("%s := %s", varName, constructor),
+		fmt.Sprintf("%s.View().SetAutomationID(%s)", varName, quote(node.ID)))
+
+	for _, prop := range control.Props {
+		raw, set := props[prop.Name]
+		if !set || consumed[prop.Name] {
+			continue
 		}
-		return buildLabel(node, fieldName, varName, props), nil
-
-	case uikit_declaration.KindButton:
-		var props uikit_declaration.ButtonProps
-		if err := decodeProps(node, &props); err != nil {
-			return widget{}, err
-		}
-		return buildButton(node, fieldName, varName, props)
-
-	default:
-		return widget{}, fmt.Errorf("uikit_generator: unsupported kind %q (supported: %s, %s)",
-			node.Kind, uikit_declaration.KindLabel, uikit_declaration.KindButton)
-	}
-}
-
-func buildLabel(node uikit_declaration.Node, fieldName, varName string, props uikit_declaration.LabelProps) widget {
-	w := widget{fieldName: fieldName, varName: varName, goType: "*label.UILabel"}
-
-	w.statements = append(w.statements, fmt.Sprintf("%s := label.NewUILabel(%s, %s)",
-		varName, renderRect(props.Frame), quote(props.Text)))
-	w.statements = append(w.statements, fmt.Sprintf("%s.View().SetAutomationID(%s)", varName, quote(node.ID)))
-
-	if props.FontSize != nil {
-		w.statements = append(w.statements, fmt.Sprintf("%s.SetFontSize(%d)", varName, roundToInt(*props.FontSize)))
-	}
-	if props.TextColor != nil {
-		w.statements = append(w.statements, fmt.Sprintf("%s.SetTextColor(%s)", varName, renderColor(*props.TextColor)))
-	}
-
-	return w
-}
-
-func buildButton(node uikit_declaration.Node, fieldName, varName string, props uikit_declaration.ButtonProps) (widget, error) {
-	w := widget{fieldName: fieldName, varName: varName, goType: "*button.UIButton"}
-
-	w.statements = append(w.statements, fmt.Sprintf("%s := button.NewUIButton(%s, %s)",
-		varName, renderRect(props.Frame), quote(props.Title)))
-	w.statements = append(w.statements, fmt.Sprintf("%s.View().SetAutomationID(%s)", varName, quote(node.ID)))
-
-	if props.BackgroundColor != nil {
-		w.statements = append(w.statements, fmt.Sprintf("%s.SetBackgroundColor(%s)", varName, renderColor(*props.BackgroundColor)))
-	}
-
-	if props.OnTap != "" {
-		handler, err := exportedName(props.OnTap)
+		value, err := renderProp(prop, raw)
 		if err != nil {
-			return widget{}, fmt.Errorf("uikit_generator: node %q onTap: %w", node.ID, err)
+			return fail(fmt.Errorf("%s: %w", prop.Name, err))
 		}
-		if handler != props.OnTap {
-			return widget{}, fmt.Errorf("uikit_generator: node %q onTap %q must be a Go exported identifier, e.g. %q",
-				node.ID, props.OnTap, handler)
-		}
-		w.handler = handler
-		w.statements = append(w.statements, fmt.Sprintf("%s.OnTouchUpInside(handlers.%s)", varName, handler))
+		w.statements = append(w.statements, fmt.Sprintf("%s.%s(%s)", varName, prop.Setter, value))
 	}
 
+	for _, event := range control.Events {
+		raw, set := props[event.Name]
+		if !set {
+			continue
+		}
+		var name string
+		if err := json.Unmarshal(raw, &name); err != nil {
+			return fail(fmt.Errorf("%s: %w", event.Name, err))
+		}
+		if exported, err := exportedName(name); err != nil {
+			return fail(fmt.Errorf("%s: %w", event.Name, err))
+		} else if exported != name {
+			return fail(fmt.Errorf("%s %q must be a Go exported identifier, e.g. %q", event.Name, name, exported))
+		}
+		params := make([]string, len(event.Args))
+		for i, arg := range event.Args {
+			params[i] = arg.Name + " " + arg.Type.GoType()
+		}
+		w.handlers = append(w.handlers, handler{name: name, params: strings.Join(params, ", ")})
+		w.statements = append(w.statements, fmt.Sprintf("%s.%s(handlers.%s)", varName, event.Method, name))
+	}
 	return w, nil
 }
 
-func decodeProps(node uikit_declaration.Node, target any) error {
-	decoder := json.NewDecoder(bytes.NewReader(node.Props))
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(target); err != nil {
-		return fmt.Errorf("uikit_generator: node %q (%s): %w", node.ID, node.Kind, err)
+// decodeProps 按目录核对属性。目录里没有的属性必须报错，不能悄悄忽略。
+func decodeProps(control uikit_catalog.Control, raw json.RawMessage) (map[string]json.RawMessage, error) {
+	var props map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &props); err != nil {
+		return nil, err
 	}
-	return nil
+	known := map[string]bool{"frame": true}
+	for _, prop := range control.Props {
+		known[prop.Name] = true
+		if _, set := props[prop.Name]; prop.Required && !set {
+			return nil, fmt.Errorf("missing required property %q", prop.Name)
+		}
+	}
+	for _, event := range control.Events {
+		known[event.Name] = true
+	}
+	if _, set := props["frame"]; !set {
+		return nil, fmt.Errorf("missing required property %q", "frame")
+	}
+	for _, name := range slices.Sorted(maps.Keys(props)) {
+		if !known[name] {
+			return nil, fmt.Errorf("unknown property %q", name)
+		}
+		// TS 里的 NaN 和 Infinity 序列化后是 null，不能当成 0。
+		if string(props[name]) == "null" {
+			return nil, fmt.Errorf("property %q has no value", name)
+		}
+	}
+	return props, nil
+}
+
+// renderConstructor 写出构造调用，并返回已由构造函数消费的属性。
+func renderConstructor(control uikit_catalog.Control, props map[string]json.RawMessage) (string, map[string]bool, error) {
+	var frame uikit_declaration.Frame
+	decoder := json.NewDecoder(bytes.NewReader(props["frame"]))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&frame); err != nil {
+		return "", nil, fmt.Errorf("frame: %w", err)
+	}
+
+	consumed := map[string]bool{}
+	var args []string
+	for _, arg := range control.Constructor.Args {
+		switch {
+		case arg.Rect:
+			args = append(args, renderRect(frame))
+		case arg.RectFields:
+			for _, v := range []float64{frame.X, frame.Y, frame.Width, frame.Height} {
+				args = append(args, strconv.Itoa(roundToInt(v)))
+			}
+		case arg.Literal != "":
+			args = append(args, arg.Literal)
+		default:
+			raw, set := props[arg.Prop]
+			if !set {
+				args = append(args, zeroValue(arg.Type))
+				continue
+			}
+			value, err := renderValue(arg.Type, raw)
+			if err != nil {
+				return "", nil, fmt.Errorf("%s: %w", arg.Prop, err)
+			}
+			args = append(args, value)
+			consumed[arg.Prop] = true
+		}
+	}
+	return fmt.Sprintf("%s(%s)", control.Constructor.Call, strings.Join(args, ", ")), consumed, nil
+}
+
+func zeroValue(t uikit_catalog.ValueType) string {
+	switch t {
+	case uikit_catalog.ValueString:
+		return `""`
+	case uikit_catalog.ValueBool:
+		return "false"
+	case uikit_catalog.ValueStringList:
+		return "nil"
+	default:
+		return "0"
+	}
+}
+
+// renderProp 把一个属性写成传给 Setter 的 Go 表达式。
+func renderProp(prop uikit_catalog.Prop, raw json.RawMessage) (string, error) {
+	if prop.Type != uikit_catalog.ValueEnum {
+		return renderValue(prop.Type, raw)
+	}
+	var name string
+	if err := json.Unmarshal(raw, &name); err != nil {
+		return "", err
+	}
+	for _, choice := range prop.Choices {
+		if choice.Name == name {
+			return choice.Go, nil
+		}
+	}
+	return "", fmt.Errorf("%q is not one of %s", name, prop.TypeScriptType())
+}
+
+// renderValue 把一个属性值写成 Go 表达式。
+func renderValue(t uikit_catalog.ValueType, raw json.RawMessage) (string, error) {
+	switch t {
+	case uikit_catalog.ValueString:
+		var v string
+		err := json.Unmarshal(raw, &v)
+		return quote(v), err
+	case uikit_catalog.ValueBool:
+		var v bool
+		err := json.Unmarshal(raw, &v)
+		return strconv.FormatBool(v), err
+	case uikit_catalog.ValueStringList:
+		var values []string
+		if err := json.Unmarshal(raw, &values); err != nil {
+			return "", err
+		}
+		for i, v := range values {
+			values[i] = quote(v)
+		}
+		return "[]string{" + strings.Join(values, ", ") + "}", nil
+	}
+
+	var v float64
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return "", err
+	}
+	switch t {
+	case uikit_catalog.ValueNumber:
+		return strconv.FormatFloat(v, 'g', -1, 64), nil
+	case uikit_catalog.ValuePixel:
+		return strconv.Itoa(roundToInt(v)), nil
+	case uikit_catalog.ValueIndex:
+		if v != math.Trunc(v) {
+			return "", fmt.Errorf("%v is not an integer", v)
+		}
+		return strconv.Itoa(int(v)), nil
+	case uikit_catalog.ValueColor:
+		if v != math.Trunc(v) || v < 0 || v > 0xFFFFFF {
+			return "", fmt.Errorf("%v is not a color between 0x000000 and 0xFFFFFF", v)
+		}
+		return renderColor(uint32(v)), nil
+	default:
+		return "", fmt.Errorf("unsupported value type %q", t)
+	}
 }
 
 func renderSource(options Options, viewName string, widgets []widget) ([]byte, error) {
@@ -213,18 +410,18 @@ func renderSource(options Options, viewName string, widgets []widget) ([]byte, e
 	imports := []string{
 		`"github.com/0xdevelop/fltk2go/uikit/view"`,
 	}
-	if len(widgets) > 0 {
+	if slices.ContainsFunc(widgets, func(w widget) bool { return strings.Contains(w.statements[0], "foundation.") }) {
 		imports = append(imports, `"github.com/0xdevelop/fltk2go/foundation"`)
 	}
 	for _, w := range widgets {
-		switch w.goType {
-		case "*label.UILabel":
-			imports = append(imports, `"github.com/0xdevelop/fltk2go/uikit/label"`)
-		case "*button.UIButton":
-			imports = append(imports, `"github.com/0xdevelop/fltk2go/uikit/button"`)
+		spec := quote(w.control.GoPackage)
+		if path.Base(w.control.GoPackage) != w.control.GoPackageName {
+			spec = w.control.GoPackageName + " " + spec
 		}
+		imports = append(imports, spec)
 	}
-	imports = dedupeSorted(imports)
+	slices.Sort(imports)
+	imports = slices.Compact(imports)
 
 	buf.WriteString("import (\n")
 	for _, imp := range imports {
@@ -238,14 +435,14 @@ func renderSource(options Options, viewName string, widgets []widget) ([]byte, e
 	fmt.Fprintf(&buf, "// %s 是本界面需要业务实现的事件处理函数。\n", handlerType)
 	fmt.Fprintf(&buf, "type %s interface {\n", handlerType)
 	for _, h := range handlers {
-		fmt.Fprintf(&buf, "\t%s()\n", h)
+		fmt.Fprintf(&buf, "\t%s(%s)\n", h.name, h.params)
 	}
 	buf.WriteString("}\n\n")
 
 	fmt.Fprintf(&buf, "// %s 持有本界面的控件，供业务代码读写。\n", viewName)
 	fmt.Fprintf(&buf, "type %s struct {\n", viewName)
 	for _, w := range widgets {
-		fmt.Fprintf(&buf, "\t%s %s\n", w.fieldName, w.goType)
+		fmt.Fprintf(&buf, "\t%s %s\n", w.fieldName, w.goType())
 	}
 	buf.WriteString("}\n\n")
 
@@ -262,7 +459,7 @@ func renderSource(options Options, viewName string, widgets []widget) ([]byte, e
 		for _, stmt := range w.statements {
 			fmt.Fprintf(&buf, "\t%s\n", stmt)
 		}
-		fmt.Fprintf(&buf, "\tparent.AddSubview(%s)\n\n", w.varName)
+		fmt.Fprintf(&buf, "\t%s\n\n", w.attach)
 	}
 
 	fmt.Fprintf(&buf, "\treturn &%s{\n", viewName)
@@ -274,22 +471,17 @@ func renderSource(options Options, viewName string, widgets []widget) ([]byte, e
 	return buf.Bytes(), nil
 }
 
-func collectHandlers(widgets []widget) []string {
-	seen := make(map[string]struct{})
-	var handlers []string
-
+func collectHandlers(widgets []widget) []handler {
+	unique := map[string]handler{}
 	for _, w := range widgets {
-		if w.handler == "" {
-			continue
+		for _, h := range w.handlers {
+			unique[h.name] = h
 		}
-		if _, exists := seen[w.handler]; exists {
-			continue
-		}
-		seen[w.handler] = struct{}{}
-		handlers = append(handlers, w.handler)
 	}
-
-	sort.Strings(handlers)
+	var handlers []handler
+	for _, name := range slices.Sorted(maps.Keys(unique)) {
+		handlers = append(handlers, unique[name])
+	}
 	return handlers
 }
 
@@ -314,22 +506,6 @@ func roundToInt(v float64) int {
 
 func quote(s string) string {
 	return fmt.Sprintf("%q", s)
-}
-
-func dedupeSorted(values []string) []string {
-	seen := make(map[string]struct{}, len(values))
-	result := make([]string, 0, len(values))
-
-	for _, v := range values {
-		if _, exists := seen[v]; exists {
-			continue
-		}
-		seen[v] = struct{}{}
-		result = append(result, v)
-	}
-
-	sort.Strings(result)
-	return result
 }
 
 // exportedName 把声明里的 id 转成 Go 导出标识符：counter.title -> CounterTitle。
