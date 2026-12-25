@@ -1,16 +1,11 @@
 package textfield_test
 
 import (
-	"runtime"
 	"testing"
 
 	"github.com/0xdevelop/fltk2go/fltk_bridge"
 	"github.com/0xdevelop/fltk2go/uikit/textfield"
 )
-
-func init() {
-	runtime.LockOSThread()
-}
 
 func TestUITextField_Creation(t *testing.T) {
 	tf := textfield.NewUITextField(0, 0, 100, 30, "Placeholder")

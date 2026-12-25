@@ -61,18 +61,20 @@ func NewWithType(x, y, width, height int, placeholder string, inputType InputTyp
 
 	switch inputType {
 	case IntInput:
-		input = fltk_bridge.NewIntInput(x, y, width, height, placeholder)
+		input = fltk_bridge.NewIntInput(x, y, width, height)
 	case FloatInput:
-		input = fltk_bridge.NewFloatInput(x, y, width, height, placeholder)
+		input = fltk_bridge.NewFloatInput(x, y, width, height)
 	case SecretInput:
-		input = fltk_bridge.NewSecretInput(x, y, width, height, placeholder)
+		input = fltk_bridge.NewSecretInput(x, y, width, height)
 	default:
-		input = fltk_bridge.NewInput(x, y, width, height, placeholder)
+		input = fltk_bridge.NewInput(x, y, width, height)
 	}
 
 	in := &Input{
 		raw: input,
 	}
+
+	in.SetPlaceholder(placeholder)
 
 	// 绑定底层widget到view
 	in.v.BindRaw(input)
@@ -122,8 +124,8 @@ func (in *Input) Text() string {
 // SetPlaceholder 设置占位文本
 func (in *Input) SetPlaceholder(placeholder string) {
 	if in != nil && in.raw != nil {
-		if widget, ok := in.raw.(interface{ SetLabel(label string) }); ok {
-			widget.SetLabel(placeholder)
+		if widget, ok := in.raw.(interface{ SetPlaceholder(text string) }); ok {
+			widget.SetPlaceholder(placeholder)
 		}
 	}
 }
@@ -131,8 +133,8 @@ func (in *Input) SetPlaceholder(placeholder string) {
 // Placeholder 获取占位文本
 func (in *Input) Placeholder() string {
 	if in != nil && in.raw != nil {
-		if widget, ok := in.raw.(interface{ Label() string }); ok {
-			return widget.Label()
+		if widget, ok := in.raw.(interface{ Placeholder() string }); ok {
+			return widget.Placeholder()
 		}
 	}
 	return ""

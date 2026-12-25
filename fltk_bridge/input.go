@@ -25,6 +25,19 @@ func (i *Input) SetValue(value string) bool {
 	defer C.free(unsafe.Pointer(valueStr))
 	return C.go_fltk_Input_set_value((*C.Fl_Input)(i.ptr()), valueStr) != 0
 }
+
+// SetPlaceholder sets the hint that an empty input shows in place of text.
+// Output does not support it.
+func (i *Input) SetPlaceholder(text string) {
+	textStr := C.CString(text)
+	defer C.free(unsafe.Pointer(textStr))
+	C.go_fltk_Input_set_placeholder((*C.Fl_Input)(i.ptr()), textStr)
+}
+
+// Placeholder returns the hint set by SetPlaceholder.
+func (i *Input) Placeholder() string {
+	return C.GoString(C.go_fltk_Input_placeholder((*C.Fl_Input)(i.ptr())))
+}
 func (i *Input) Resize(x int, y int, w int, h int) {
 	C.go_fltk_Input_resize((*C.Fl_Input)(i.ptr()), C.int(x), C.int(y), C.int(w), C.int(h))
 }

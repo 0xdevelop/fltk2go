@@ -14,10 +14,7 @@ type UITextField struct {
 // NewUITextField 创建一个新的普通输入框
 func NewUITextField(x, y, width, height int, placeholder string) *UITextField {
 	input := fltk_bridge.NewInput(x, y, width, height)
-	if placeholder != "" {
-		input.SetLabel(placeholder)
-		input.SetAlign(fltk_bridge.ALIGN_INSIDE | fltk_bridge.ALIGN_LEFT)
-	}
+	input.SetPlaceholder(placeholder)
 
 	// 默认样式调整，使其更贴近 iOS 风格
 	input.SetBox(fltk_bridge.ROUNDED_BOX)
@@ -29,6 +26,7 @@ func NewUITextField(x, y, width, height int, placeholder string) *UITextField {
 
 	// 绑定到底层视图
 	tf.v.BindRaw(input)
+	tf.v.SetAutomationName(placeholder)
 
 	return tf
 }
@@ -61,7 +59,7 @@ func (tf *UITextField) SetText(text string) {
 // Placeholder 获取占位符文本
 func (tf *UITextField) Placeholder() string {
 	if tf.raw != nil {
-		return tf.raw.Label()
+		return tf.raw.Placeholder()
 	}
 	return ""
 }
@@ -69,29 +67,28 @@ func (tf *UITextField) Placeholder() string {
 // SetPlaceholder 设置占位符文本
 func (tf *UITextField) SetPlaceholder(placeholder string) {
 	if tf.raw != nil {
-		tf.raw.SetLabel(placeholder)
-		tf.raw.SetAlign(fltk_bridge.ALIGN_INSIDE | fltk_bridge.ALIGN_LEFT)
+		tf.raw.SetPlaceholder(placeholder)
 	}
 }
 
 // SetFontSize 设置字体大小
 func (tf *UITextField) SetFontSize(size int) {
 	if tf.raw != nil {
-		tf.raw.SetLabelSize(size)
+		tf.raw.SetTextSize(size)
 	}
 }
 
 // SetFont 设置字体
 func (tf *UITextField) SetFont(font fltk_bridge.Font) {
 	if tf.raw != nil {
-		tf.raw.SetLabelFont(font)
+		tf.raw.SetTextFont(font)
 	}
 }
 
 // SetTextColor 设置文本颜色
 func (tf *UITextField) SetTextColor(color uint) {
 	if tf.raw != nil {
-		tf.raw.SetLabelColor(fltk_bridge.Color(color))
+		tf.raw.SetTextColor(fltk_bridge.Color(color))
 	}
 }
 
