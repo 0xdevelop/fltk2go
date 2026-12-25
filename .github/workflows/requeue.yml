@@ -1,0 +1,38 @@
+name: Requeue
+
+run-name: requeue ${{ github.event.workflow_run.name }} ${{ github.event.workflow_run.id }} after attempt ${{ github.event.workflow_run.run_attempt }}
+
+# Runs from the default branch, so it also covers release tags.
+on:
+  workflow_run:
+    workflows: [FLTK_Prebuild, Release_Build, Test]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  requeue:
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Requeue jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          STARTED_AT: ${{ github.event.workflow_run.run_started_at }}
+          ENDED_AT: ${{ github.event.workflow_run.updated_at }}
+        run: |
+          RUN_SECONDS=$(( $(date -d "$ENDED_AT" +%s) - $(date -d "$STARTED_AT" +%s) ))
+          export RUN_SECONDS
+          ./.github/scripts/requeue.sh

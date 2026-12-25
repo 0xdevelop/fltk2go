@@ -17,8 +17,8 @@ RESUME=0
 RESUME_RUN_ID=""
 
 # A hosted runner that never picks up a job is cancelled by GitHub after about
-# 15 minutes. Only that case is retried automatically.
-QUEUE_RETRIES="${FLTK2GO_RELEASE_QUEUE_RETRIES:-6}"
+# 15 minutes. Only that case is retried automatically, normally by requeue.yml.
+QUEUE_RETRIES="${FLTK2GO_RELEASE_QUEUE_RETRIES:-40}"
 QUEUE_WAIT="${FLTK2GO_RELEASE_QUEUE_WAIT:-300}"
 POLL_WAIT="${FLTK2GO_RELEASE_POLL_WAIT:-2}"
 
@@ -75,24 +75,20 @@ run_api() {
     gh api "repos/{owner}/{repo}/actions/runs/$1" --jq "$2"
 }
 
-# Succeeds only when every unfinished job was never picked up by a runner.
-# Jobs cancelled by a real failure also have no runner, so the annotation decides.
-only_queue_failures() {
-    local jobs id conclusion runner notes
-    local queued=0
-    jobs="$(gh api "repos/{owner}/{repo}/actions/runs/$1/jobs?filter=latest&per_page=100" --jq '.jobs[] | "\(.id) \(.conclusion) \(.runner_id // 0)"')" || return 1
-    while read -r id conclusion runner; do
-        case "$conclusion" in
-            success | skipped) continue ;;
-        esac
-        [ "$runner" = "0" ] || return 1
-        notes="$(gh api "repos/{owner}/{repo}/check-runs/${id}/annotations" --jq '.[].message')" || return 1
-        case "$notes" in
-            *"not acquired by Runner"*) queued=1 ;;
-            *) return 1 ;;
-        esac
-    done <<< "$jobs"
-    [ "$queued" -eq 1 ]
+# Gives requeue.yml time to rerun the failed jobs on GitHub. This script only
+# does it itself when that did not happen.
+wait_requeue() {
+    local run_id="$1"
+    local attempt="$2"
+    local waited=0
+    local now
+    while [ "$waited" -lt "$QUEUE_WAIT" ]; do
+        now="$(run_api "$run_id" .run_attempt)" || now="$attempt"
+        [ "$now" = "$attempt" ] || return 0
+        sleep 15
+        waited=$((waited + 15))
+    done
+    rerun_failed "$run_id" "$attempt"
 }
 
 # Reruns failed jobs of the given attempt, then waits for the next attempt to
@@ -144,12 +140,11 @@ wait_run() {
                 continue
                 ;;
         esac
-        only_queue_failures "$run_id" || fail_resumable "$run_id" "run ${run_id} failed, see: gh run view ${run_id} --log-failed"
+        ./.github/scripts/only_queue_failures.sh "$run_id" "$attempt" || fail_resumable "$run_id" "run ${run_id} failed, see: gh run view ${run_id} --log-failed"
         [ "$retries" -lt "$QUEUE_RETRIES" ] || fail_resumable "$run_id" "no runner available after ${retries} retries"
         retries=$((retries + 1))
-        echo "[release] no runner picked up the job, retry ${retries}/${QUEUE_RETRIES} in ${QUEUE_WAIT}s"
-        sleep "$QUEUE_WAIT"
-        rerun_failed "$run_id" "$attempt"
+        echo "[release] no runner picked up the job, retry ${retries}/${QUEUE_RETRIES}"
+        wait_requeue "$run_id" "$attempt"
     done
 }
 

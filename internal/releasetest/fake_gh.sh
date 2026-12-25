@@ -1,12 +1,14 @@
 #!/bin/bash
 # Stands in for gh. PLAN_101 is the prebuild run and PLAN_202 the release run;
-# each word is the outcome of one attempt: queue, fail, failfast or success.
+# each word is the outcome of one attempt: queue, fail, failfast (cancelled by
+# another job), mixed, unreadable or success. FAKE_REQUEUED reruns a failed run
+# right after its state was read, as requeue.yml might.
 set -euo pipefail
 S="$FAKE_GH_STATE"
 attempt() { cat "$S/attempt.$1" 2>/dev/null || echo 1; }
 outcome() {
     local plan="PLAN_$1"
-    echo "${!plan}" | awk -v n="$(attempt "$1")" '{print (n <= NF) ? $n : $NF}'
+    echo "${!plan}" | awk -v n="${2:-$(attempt "$1")}" '{print (n <= NF) ? $n : $NF}'
 }
 push_lib() {
     [ ! -f "$S/lib.${1%/*}" ] || return 0
@@ -50,9 +52,12 @@ case "$args" in
         ;;
     api*/jobs\?*)
         id="$(echo "$2" | sed 's#.*/runs/\([0-9]*\)/.*#\1#')"
+        nth="$(echo "$2" | sed -n 's#.*/attempts/\([0-9]*\)/.*#\1#p')"
         echo "1 success 11"
-        case "$(outcome "$id")" in
+        case "$(outcome "$id" "$nth")" in
             queue) echo "2 cancelled 0" ;;
+            mixed) echo "2 cancelled 0"; echo "3 failure 12" ;;
+            unreadable) exit 1 ;;
             fail) echo "3 failure 12" ;;
             failfast) echo "4 cancelled 0"; echo "3 failure 12" ;;
         esac
@@ -60,6 +65,7 @@ case "$args" in
         ;;
     api*/check-runs/2/*) echo "The job was not acquired by Runner of type hosted even after multiple attempts" ;;
     api*/check-runs/*) echo "The strategy configuration was canceled" ;;
+    api*/git/ref/heads/main*) echo new ;;
     api*/actions/runs/*)
         id="${2##*/}"
         case "$4" in
@@ -68,7 +74,10 @@ case "$args" in
             .head_sha) cat "$S/source" ;;
             .head_branch) echo v0.0.3 ;;
             *) c=success; case "$(outcome "$id")" in queue) c=cancelled ;; fail | failfast) c=failure ;; esac
-               echo "completed $c $(attempt "$id")" ;;
+               echo "completed $c $(attempt "$id")"
+               if [ "$c" = cancelled ] && [ -n "${FAKE_REQUEUED:-}" ]; then
+                   echo $(($(attempt "$id") + 1)) > "$S/attempt.$id"
+               fi ;;
         esac
         ;;
     *) echo "fake gh: unexpected call: $args" >&2; exit 99 ;;

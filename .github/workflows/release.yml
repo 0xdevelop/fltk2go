@@ -70,16 +70,10 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: build for macOS GUI and Linux agent
+      - name: Build for macOS
         if: runner.os == 'macOS'
         run: |
-          brew install FiloSottile/musl-cross/musl-cross
           brew install create-dmg
-          brew install mingw-w64
-          echo "MUSL_CROSS_ROOT=$(brew --prefix musl-cross)" >> $GITHUB_ENV
-          echo "PATH=${MUSL_CROSS_ROOT}/bin:$PATH" >> $GITHUB_ENV
-          echo "MINGW_ROOT=$(brew --prefix mingw-w64)" >> $GITHUB_ENV
-          echo "PATH=${MINGW_ROOT}/bin:$PATH" >> $GITHUB_ENV
           cd ./examples
           chmod a+x ./build_example.sh
           ./build_example.sh
@@ -128,6 +122,7 @@ jobs:
 
       - name: Upload examples binaries Linux and windows
         id: upload_file_to_release_normal
+        if: runner.os != 'macOS'
         uses: 0xdevelop/actions_upload_file_to_release_assets@latest
         with:
           path: ./examples/build/upload_tmp_dir/*.zip

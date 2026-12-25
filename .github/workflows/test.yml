@@ -2,8 +2,10 @@ name: Test
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
+    paths-ignore: ["**.md"]
   pull_request:
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        # The release build starts together with the tests of its commit and
+        # needs the scarce macOS runner more. FLTK_Prebuild has already run the
+        # macOS tests with the same libraries.
+        os: ${{ fromJSON(startsWith(github.event.head_commit.message, 'Release:--:') && '["ubuntu-24.04", "windows-latest"]' || '["ubuntu-24.04", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:

@@ -25,6 +25,7 @@ func newFixture(t *testing.T) *fixture {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
+	t.Parallel()
 	root := t.TempDir()
 	f := &fixture{t: t, root: root, work: filepath.Join(root, "work"), origin: filepath.Join(root, "origin.git"), state: filepath.Join(root, "state")}
 	bin := filepath.Join(root, "bin")
@@ -36,6 +37,13 @@ func newFixture(t *testing.T) *fixture {
 	f.copy("fake_gh.sh", filepath.Join(bin, "gh"))
 	f.copy("../../release.sh", filepath.Join(f.work, "release.sh"))
 	f.copy("../../git_tag.sh", filepath.Join(f.work, "git_tag.sh"))
+	scripts := filepath.Join(f.work, ".github/scripts")
+	if err := os.MkdirAll(scripts, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"only_queue_failures.sh", "requeue.sh"} {
+		f.copy("../../.github/scripts/"+name, filepath.Join(scripts, name))
+	}
 	f.write("go.mod", "module example\n\ngo 1.26\n")
 	f.write("config/config.go", "package config\n\nconst (\n\tProjectName    = \"demo\"\n\tProjectVersion = \"v0.0.2\"\n)\n")
 	f.write("fltk_build/check_prebuild.go", "//go:build ignore\n\npackage main\n\nfunc main() { hash() }\n")
