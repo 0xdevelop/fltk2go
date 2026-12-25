@@ -191,6 +191,19 @@ go run ./counter/main.go      # 单个示例，可在 IDE 里断点调试
 
 发版跑 `./release.sh`。它先触发线上 `FLTK_Prebuild`。各平台编完后，直接把该平台的 `libs/fltk` 目录、共享头文件和对应 cgo 提交并推到 `main`。四端都推完、钉住同一个提交并核对后，再调用现有的 `./git_tag.sh`。`git_tag.sh` 本身不改。
 
+线上 runner 一直排不到时，GitHub 约 15 分钟后会取消该任务，macOS 上较常见。`release.sh` 识别到这种情况会自动等待，并只重跑失败的任务，已完成的平台不重编。编译报错等其他失败会直接停下。
+
+脚本中断、电脑休眠或失败原因已排除后，这样续跑：
+
+```shell
+./release.sh --resume            # 续跑最近一次发版
+./release.sh --resume <run-id>   # 续跑指定的 Actions 运行
+```
+
+如果标签已推送，只续跑发布构建，不会重复打标签。期间 `main` 有静态库以外的新提交时会拒绝续跑，需重新发版。代码本身有错要先修复再重新发版，因为续跑用的仍是原来的提交。
+
+重试次数和间隔（秒）可用 `FLTK2GO_RELEASE_QUEUE_RETRIES`、`FLTK2GO_RELEASE_QUEUE_WAIT` 调整，默认 6 次、300 秒。
+
 ---
 
 ## 图表
