@@ -79,3 +79,7 @@ const int go_FL_GRID_TOP = (int)FL_GRID_TOP;
 const int go_FL_GRID_TOP_LEFT = (int)FL_GRID_TOP_LEFT;
 const int go_FL_GRID_TOP_RIGHT = (int)FL_GRID_TOP_RIGHT;
 const int go_FL_GRID_VERTICAL = (int)FL_GRID_VERTICAL;
+
+void go_fltk_Grid_layout(Fl_Grid* grid) {
+  grid->layout();
+}

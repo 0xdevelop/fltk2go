@@ -15,6 +15,7 @@ import (
 	example_closabletabs "examples/closabletabs"
 	example_comprehensive "examples/comprehensive"
 	example_counter "examples/counter"
+	example_dashboard "examples/dashboard"
 	example_declarative "examples/declarative"
 	example_desktop "examples/desktop"
 	example_input "examples/input"
@@ -54,6 +55,17 @@ var examples = []example{
 		note:      "在预览里切换会改变整个窗口。",
 		dir:       "./theme",
 		buildFunc: example_theme.BuildView,
+	},
+	{
+		title:   "Dashboard",
+		summary: "图表、网格布局和分段控件。",
+		points: []string{
+			"chart：柱状、折线、面积、环形，悬停查看数值",
+			"gridview：按行列排布，随窗口缩放",
+			"segmentedcontrol：切换时间范围",
+		},
+		dir:       "./dashboard",
+		buildFunc: example_dashboard.BuildView,
 	},
 	{
 		title:   "Declarative UI",

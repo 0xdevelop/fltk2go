@@ -391,6 +391,64 @@ var Controls = []Control{
 		Container:      true,
 		AddChildMethod: "AddArrangedSubview",
 	},
+	{
+		Kind:          "gridView",
+		GoPackage:     "github.com/0xdevelop/fltk2go/uikit/gridview",
+		GoPackageName: "gridview",
+		GoType:        "UIGridView",
+		Constructor: Constructor{
+			Call: "gridview.NewUIGridView",
+			Args: []ConstructorArg{rectArg(), {Prop: "columns", Type: ValueIndex}},
+		},
+		Props: []Prop{
+			{Name: "columns", Type: ValueIndex, Required: true},
+			{Name: "backgroundColor", Type: ValueColor, Setter: "SetBackgroundColor"},
+			{Name: "spacing", Type: ValuePixel, Setter: "SetSpacing"},
+			{Name: "margin", Type: ValuePixel, Setter: "SetMargin"},
+		},
+		Container:      true,
+		AddChildMethod: "AddArrangedSubview",
+	},
+	{
+		Kind:          "segmentedControl",
+		GoPackage:     "github.com/0xdevelop/fltk2go/uikit/segmentedcontrol",
+		GoPackageName: "segmentedcontrol",
+		GoType:        "UISegmentedControl",
+		Constructor: Constructor{
+			Call: "segmentedcontrol.NewUISegmentedControl",
+			Args: []ConstructorArg{rectArg()},
+		},
+		Props: []Prop{
+			{Name: "options", Type: ValueStringList, Setter: "SetOptions", Required: true},
+			{Name: "selectedIndex", Type: ValueIndex, Setter: "SetSelectedIndex"},
+		},
+		Events: []Event{
+			{Name: "onChange", Method: "OnSelectionChanged", Args: []CallbackArg{
+				{Name: "index", Type: ValueIndex},
+				{Name: "option", Type: ValueString},
+			}},
+		},
+	},
+	{
+		// 数据由 Go 代码填入：声明只在构建期执行。
+		Kind:          "chart",
+		GoPackage:     "github.com/0xdevelop/fltk2go/uikit/chart",
+		GoPackageName: "chart",
+		GoType:        "UIChart",
+		Constructor: Constructor{
+			Call: "chart.NewUIChart",
+			Args: []ConstructorArg{rectArg(), {Literal: "chart.Bar"}},
+		},
+		Props: []Prop{
+			{Name: "form", Type: ValueEnum, Setter: "SetKind", Choices: []Choice{
+				{Name: "bar", Go: "chart.Bar"},
+				{Name: "line", Go: "chart.Line"},
+				{Name: "area", Go: "chart.Area"},
+				{Name: "donut", Go: "chart.Donut"},
+			}},
+			{Name: "categories", Type: ValueStringList, Setter: "SetCategories"},
+		},
+	},
 }
 
 // Lookup 按脚本侧控件名取控件定义。

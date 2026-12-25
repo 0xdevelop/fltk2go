@@ -163,3 +163,40 @@ export interface StackViewOptions extends Frame {
 export function stackView(options: StackViewOptions, children: ViewNode[] = []): ViewNode {
   return node("stackView", options, children);
 }
+
+export interface GridViewOptions extends Frame {
+  /** 生成的 Go 结构体字段名由它推导，同一窗口内必须唯一。 */
+  id: string;
+  columns: number;
+  backgroundColor?: Color;
+  spacing?: number;
+  margin?: number;
+}
+
+export function gridView(options: GridViewOptions, children: ViewNode[] = []): ViewNode {
+  return node("gridView", options, children);
+}
+
+export interface SegmentedControlOptions extends Frame {
+  /** 生成的 Go 结构体字段名由它推导，同一窗口内必须唯一。 */
+  id: string;
+  options: string[];
+  selectedIndex?: number;
+  /** Go 处理函数名，参数：(index int, option string)。 */
+  onChange?: string;
+}
+
+export function segmentedControl(options: SegmentedControlOptions): ViewNode {
+  return node("segmentedControl", options);
+}
+
+export interface ChartOptions extends Frame {
+  /** 生成的 Go 结构体字段名由它推导，同一窗口内必须唯一。 */
+  id: string;
+  form?: "bar" | "line" | "area" | "donut";
+  categories?: string[];
+}
+
+export function chart(options: ChartOptions): ViewNode {
+  return node("chart", options);
+}
