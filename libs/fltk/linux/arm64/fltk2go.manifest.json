@@ -1,0 +1,26 @@
+{
+  "module": "github.com/0xdevelop/fltk2go",
+  "fltk_version": "release-1.4.5",
+  "target": {
+    "goos": "linux",
+    "out_arch": "arm64"
+  },
+  "build": {
+    "toolchain": "cmake",
+    "date": "2026-12-25T03:42:41Z",
+    "git_rev": "a9b1113516ffd15fc7602a6d425a317df30f4720"
+  },
+  "artifacts": {
+    "libs": [
+      "libfltk.a",
+      "libfltk_forms.a",
+      "libfltk_gl.a",
+      "libfltk_images.a",
+      "libfltk_jpeg.a",
+      "libfltk_png.a",
+      "libfltk_z.a"
+    ],
+    "has_fl_config": true,
+    "include_sha256": "8af95be97f6e9d3bd2c855d27149eded9fda5b9bb6db0d375279590924e758bf"
+  }
+}
