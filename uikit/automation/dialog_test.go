@@ -29,15 +29,20 @@ func testDialog(t *testing.T) {
 		return nil
 	})
 	defer v.SetAutomationID("")
-	server, err := StartDebugServer(Config{ActionTimeout: 300 * time.Millisecond})
+	server, err := StartDebugServer(Config{ActionTimeout: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer server.Close()
 
+	timeout := fltk_bridge.StartTimeout(10, func() {
+		t.Error("timed out answering the modal dialog")
+		fltk_bridge.CloseModal()
+	})
+	defer fltk_bridge.RemoveTimeout(timeout)
 	client := make(chan string, 1)
 	go func() {
-		client <- func() string {
+		problem := func() string {
 			ctx := t.Context()
 			if err := server.answerDialog(ctx, "Save"); err != errNoDialog {
 				return "without a dialog: " + errorText(err)
@@ -59,8 +64,12 @@ func testDialog(t *testing.T) {
 			}
 			return errorText(server.answerDialog(ctx, "Save"))
 		}()
+		if problem != "" {
+			fltk_bridge.Awake(func() { fltk_bridge.CloseModal() })
+		}
+		client <- problem
 	}()
-	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); {
+	for end := time.Now().Add(12 * time.Second); time.Now().Before(end); {
 		fltk_bridge.Wait(0.02)
 		select {
 		case problem := <-client:

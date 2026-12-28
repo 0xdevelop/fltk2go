@@ -1,5 +1,4 @@
-// Package releasetest runs release.sh and git_tag.sh against a throwaway local
-// remote, with gh replaced by fake_gh.sh.
+// Package releasetest 在本地裸仓和模拟的 GitHub 接口上检查发版。
 package releasetest
 
 import (
@@ -41,13 +40,12 @@ func newFixture(t *testing.T) *fixture {
 	if err := os.MkdirAll(scripts, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"only_queue_failures.sh", "requeue.sh"} {
+	for _, name := range []string{"only_queue_failures.sh", "requeue.sh", "fltk.sh"} {
 		f.copy("../../.github/scripts/"+name, filepath.Join(scripts, name))
 	}
 	f.write("go.mod", "module example\n\ngo 1.26\n")
 	f.write("config/config.go", "package config\n\nconst (\n\tProjectName    = \"demo\"\n\tProjectVersion = \"v0.0.2\"\n)\n")
-	f.write("fltk_build/check_prebuild.go", "//go:build ignore\n\npackage main\n\nfunc main() { hash() }\n")
-	f.write("fltk_build/include_hash.go", "//go:build ignore\n\npackage main\n\nfunc hash() {}\n")
+	f.write("build.sh", "test \"${FAIL_CHECK:-}\" != yes\n")
 
 	gitConfig := filepath.Join(root, "gitconfig")
 	if err := os.WriteFile(gitConfig, []byte("[user]\n\tname = tester\n\temail = tester@example.invalid\n[init]\n\tdefaultBranch = main\n"), 0o644); err != nil {
@@ -57,12 +55,11 @@ func newFixture(t *testing.T) *fixture {
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"GIT_CONFIG_GLOBAL="+gitConfig, "GIT_CONFIG_NOSYSTEM=1",
 		"FAKE_GH_STATE="+f.state, "FAKE_ORIGIN="+f.origin,
-		"FLTK2GO_RELEASE_QUEUE_WAIT=0", "FLTK2GO_RELEASE_POLL_WAIT=0",
-		"PLAN_101=success", "PLAN_202=success",
+		"PLAN_101=success",
 	)
 	f.git("init", "-q", "--bare", f.origin)
 	f.git("init", "-q")
-	f.git("add", ".")
+	f.git("add", "--", ".github", "release.sh", "git_tag.sh", "build.sh", "go.mod", "config")
 	f.git("commit", "-qm", "source")
 	for _, tag := range []string{"v0.0.1", "v0.0.2", "latest"} {
 		f.git("tag", tag)
@@ -138,114 +135,55 @@ func (f *fixture) wantLog(want ...string) {
 	}
 }
 
-// wantReleased checks that exactly one release commit was tagged and that it
-// contains the libraries of both platforms.
-func (f *fixture) wantReleased() {
-	f.t.Helper()
-	if n := f.git("rev-list", "--count", "--grep=Release:--:", "origin/main"); n != "1" {
-		f.t.Fatalf("release commits = %s, want 1", n)
+func TestReleaseOnlyPushesVersionCommit(t *testing.T) {
+	f := newFixture(t)
+	before := f.git("rev-parse", "HEAD")
+	f.mustRelease(nil)
+	f.wantLog("")
+	if msg := f.git("log", "-1", "--format=%s", "origin/main"); !strings.HasPrefix(msg, "Release:--: v0.0.3_") {
+		t.Fatal(msg)
 	}
-	if tags := f.git("ls-remote", "--tags", "origin", "v0.0.4"); tags != "" {
-		f.t.Fatalf("tagged twice: %s", tags)
+	if paths := f.git("diff", "--name-only", before, "origin/main"); paths != "changelog/v0.0.3.md\nconfig/config.go" {
+		t.Fatal(paths)
 	}
-	tagged := f.git("--git-dir", f.origin, "ls-tree", "-r", "--name-only", "v0.0.3")
-	for _, lib := range []string{"linux/amd64", "darwin/universal"} {
-		if !strings.Contains(tagged, "libs/fltk/"+lib+"/libfltk.a") {
-			f.t.Fatalf("v0.0.3 lacks %s:\n%s", lib, tagged)
-		}
-	}
-}
-
-func (f *fixture) wantNotReleased() {
-	f.t.Helper()
-	if tags := f.git("ls-remote", "--tags", "origin", "v0.0.3"); tags != "" {
-		f.t.Fatalf("unexpected tag: %s", tags)
+	if f.git("ls-remote", "--tags", "origin", "v0.0.3") != "" ||
+		f.git("--git-dir", f.origin, "rev-parse", "latest") != before {
+		t.Fatal("local script moved a release tag")
 	}
 }
 
-func TestReleaseWithoutFailures(t *testing.T) {
+func TestReleaseRequiresCleanMainAndSuccessfulCheck(t *testing.T) {
+	f := newFixture(t)
+	before := f.git("rev-parse", "HEAD")
+	f.mustFail("Usage", nil, "typo")
+	f.mustFail("高于", nil, "custom", "0.0.1")
+	f.write("dirty", "x")
+	f.mustFail("干净", nil)
+	f.git("add", "--", "dirty")
+	f.git("commit", "-qm", "local change")
+	f.mustFail("同步", nil)
+	f.git("push", "-q", "origin", "main")
+	if _, err := f.release([]string{"FAIL_CHECK=yes"}); err == nil {
+		t.Fatal("failed build should block push")
+	}
+	if f.git("rev-parse", "origin/main^") != before || !strings.Contains(f.git("diff", "--", "config/config.go"), "v0.0.3") {
+		t.Fatal("unexpected push or version rollback")
+	}
+}
+
+func TestReleaseResume(t *testing.T) {
 	f := newFixture(t)
 	f.mustRelease(nil)
-	f.wantLog("dispatch")
-	f.wantReleased()
-}
-
-func TestQueueFailureRerunsOnlyFailedJobs(t *testing.T) {
-	f := newFixture(t)
-	f.mustRelease([]string{"PLAN_101=queue queue success", "PLAN_202=queue success"})
-	f.wantLog("dispatch", "rerun 101 --failed", "rerun 101 --failed", "rerun 202 --failed")
-	f.wantReleased()
-}
-
-func TestRealFailureStopsWithoutRetry(t *testing.T) {
-	for _, outcome := range []string{"fail", "failfast"} {
-		t.Run(outcome, func(t *testing.T) {
-			f := newFixture(t)
-			f.mustFail("./release.sh --resume 101", []string{"PLAN_101=" + outcome})
-			f.wantLog("dispatch")
-			f.wantNotReleased()
-		})
-	}
-}
-
-func TestResumeAfterRetriesRunOut(t *testing.T) {
-	for _, args := range [][]string{{"--resume"}, {"--resume", "101"}} {
-		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			f := newFixture(t)
-			f.mustFail("no runner available after 1 retries", []string{"PLAN_101=queue", "FLTK2GO_RELEASE_QUEUE_RETRIES=1"})
-			f.wantNotReleased()
-			// Starting over is refused because other platforms already pushed.
-			f.mustFail("./release.sh --resume", nil)
-			f.mustRelease([]string{"PLAN_101=queue queue success"}, args...)
-			f.wantLog("dispatch", "rerun 101 --failed", "rerun 101 --failed")
-			f.wantReleased()
-		})
-	}
-}
-
-func TestResumeAfterPullingLibraryCommits(t *testing.T) {
-	f := newFixture(t)
-	f.mustFail("--resume 101", []string{"PLAN_101=fail"})
-	f.git("pull", "-q", "--ff-only")
-	f.mustRelease([]string{"PLAN_101=fail success"}, "--resume")
-	f.wantLog("dispatch", "rerun 101 --failed")
-	f.wantReleased()
-}
-
-func TestResumeAfterTagDoesNotTagAgain(t *testing.T) {
-	f := newFixture(t)
-	f.mustFail("--resume 202", []string{"PLAN_202=fail"})
-	f.wantReleased()
-	f.mustRelease([]string{"PLAN_202=fail success"}, "--resume")
-	f.wantLog("dispatch", "rerun 202 --failed")
-	f.wantReleased()
-}
-
-func TestResumeRefusesUnrelatedCommits(t *testing.T) {
-	f := newFixture(t)
-	f.mustFail("--resume 101", []string{"PLAN_101=fail"})
-	f.git("pull", "-q", "--ff-only")
-	f.write("other.txt", "other\n")
-	f.git("add", "other.txt")
-	f.git("commit", "-qm", "other")
-
-	f.mustFail("commits that are not on origin/main", []string{"PLAN_101=fail success"}, "--resume")
-	f.git("push", "-q")
-	f.mustFail("unexpected path between source and main: other.txt", []string{"PLAN_101=fail success"}, "--resume")
-	f.wantLog("dispatch")
-	f.wantNotReleased()
-}
-
-func TestDroppedWatchIsNotAFailure(t *testing.T) {
-	f := newFixture(t)
-	f.mustRelease([]string{"FAKE_WATCH_DROPS=1"})
-	f.wantLog("dispatch")
-	f.wantReleased()
-}
-
-func TestInvalidArguments(t *testing.T) {
-	f := newFixture(t)
-	f.mustFail("usage:", nil, "--unknown")
-	f.mustFail("run id must be a number", nil, "--resume", "abc")
-	f.wantLog("")
+	f.write("libs/fltk/linux/amd64/libfltk.a", "new")
+	f.git("add", "--", "libs/fltk/linux/amd64")
+	f.git("commit", "-qm", "build(fltk): 更新 linux/amd64 静态库")
+	f.git("push", "-q", "origin", "main")
+	f.mustRelease(nil, "--resume")
+	f.wantLog("rerun 101 --failed")
+	f.write("other", "different")
+	f.git("add", "--", "other")
+	f.git("commit", "-qm", "build(fltk): 更新 darwin/universal 静态库")
+	f.git("push", "-q", "origin", "main")
+	f.mustFail("发现其他提交", nil, "--resume", "101")
+	f.wantLog("rerun 101 --failed")
 }

@@ -17,47 +17,21 @@ concurrency:
 
 jobs:
   test:
+    if: "!startsWith(github.event.head_commit.message, 'Release:--: v')"
     name: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # The release build starts together with the tests of its commit and
-        # needs the scarce macOS runner more. FLTK_Prebuild has already run the
-        # macOS tests with the same libraries.
-        os: ${{ fromJSON(startsWith(github.event.head_commit.message, 'Release:--:') && '["ubuntu-24.04", "windows-latest"]' || '["ubuntu-24.04", "windows-latest", "macos-latest"]') }}
+        os: [ubuntu-24.04, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    env:
-      CGO_ENABLED: "1"
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: "**/go.sum"
-      - name: Install GUI libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb openbox build-essential libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxfixes-dev libxcursor-dev libxft-dev libxrender-dev libfontconfig1-dev
-      # The bundled libraries use the MSVCRT runtime, while the gcc on the
-      # runner uses UCRT and cannot link them.
-      - name: Install the MSYS2 mingw64 toolchain
-        if: runner.os == 'Windows'
-        run: |
-          /c/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-gcc
-          cygpath -w /c/msys64/mingw64/bin >> "$GITHUB_PATH"
-      - name: Vet
-        run: go vet ./... && cd examples && go vet ./...
-      - name: Test
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            run=(xvfb-run -a -s "-screen 0 1280x1024x24")
-          else
-            run=()
-          fi
-          "${run[@]}" go test -count=1 ./...
-          cd examples && "${run[@]}" go test -count=1 ./...
+      - shell: bash
+        run: bash .github/scripts/fltk.sh test

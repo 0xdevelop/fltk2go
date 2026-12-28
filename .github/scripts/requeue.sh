@@ -1,12 +1,8 @@
 #!/bin/bash
-# Called by requeue.yml after a run ended without success. Reruns only the jobs
-# that no runner picked up; finished platforms are kept. GitHub gives up on a
-# queued job after about 15 minutes, so this asks at most about 4 times an hour.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 
-# Tests do not hold up a release, so they stop asking for a runner early.
 case "$RUN_WORKFLOW" in
     Test) max_attempts="${REQUEUE_TEST_ATTEMPTS:-4}" ;;
     *) max_attempts="${REQUEUE_RELEASE_ATTEMPTS:-40}" ;;
@@ -36,7 +32,6 @@ if [ "$RUN_ATTEMPT" -ge "$max_attempts" ]; then
     exit 0
 fi
 
-# Rerunning the tests of an old commit would cancel those of the newer one.
 if [ "$RUN_WORKFLOW" = Test ]; then
     head="$(gh api "repos/${HEAD_REPO}/git/ref/heads/${HEAD_BRANCH}" --jq .object.sha)" || head=""
     if [ "$head" != "$HEAD_SHA" ]; then
@@ -45,12 +40,10 @@ if [ "$RUN_WORKFLOW" = Test ]; then
     fi
 fi
 
-# Slow down if GitHub ever starts to reject queued jobs right away.
 if [ "$RUN_SECONDS" -lt 600 ]; then
     sleep "${REQUEUE_BACKOFF:-300}"
 fi
 
-# release.sh may have rerun it in the meantime.
 if [ "$(gh api "repos/{owner}/{repo}/actions/runs/${RUN_ID}" --jq .run_attempt)" != "$RUN_ATTEMPT" ]; then
     echo "run ${RUN_ID} is already running again"
     exit 0

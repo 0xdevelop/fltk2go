@@ -32,7 +32,6 @@ GetOSType
 
 
 function find_msys2_mingw64_path() {
-    # ---- helper: normalize path to MSYS style (/c/xxx) ----
     norm_msys_path() {
       local p="$1"
       if [[ -z "$p" ]]; then
@@ -40,14 +39,11 @@ function find_msys2_mingw64_path() {
         return 0
       fi
 
-      # If cygpath exists, it handles all conversions robustly
       if command -v cygpath >/dev/null 2>&1; then
-        # cygpath -u: windows -> unix(/c/..), unix stays unix
         cygpath -u "$p"
         return 0
       fi
 
-      # Fallback: convert "C:\msys64" or "C:/msys64" to "/c/msys64"
       if [[ "$p" =~ ^([A-Za-z]):[\\/](.*)$ ]]; then
         local drive="${BASH_REMATCH[1]}"
         local rest="${BASH_REMATCH[2]}"
@@ -57,11 +53,9 @@ function find_msys2_mingw64_path() {
         return 0
       fi
 
-      # already like /c/msys64
       echo "$p"
     }
 
-    # ---- discover root ----
     local root="${MSYS2_ROOT:-${MSYS_ROOT:-}}"
     root="$(norm_msys_path "$root")"
 
@@ -78,18 +72,15 @@ function find_msys2_mingw64_path() {
     [[ -d "$root/mingw64/bin" ]] || { echo "[err] Invalid MSYS2_ROOT: $root (missing mingw64/bin)"; exit 1; }
     [[ -d "$root/usr/bin" ]] || { echo "[err] Invalid MSYS2_ROOT: $root (missing usr/bin)"; exit 1; }
 
-    # only this process: pin MSYS2 runtime/toolchain to the front
     export MSYS2_ROOT="$root"
     export PATH="$MSYS2_ROOT/mingw64/bin:$MSYS2_ROOT/usr/bin:$PATH"
     hash -r
 
-    # ---- strict toolchain check: must resolve under MSYS2_ROOT/mingw64/bin ----
     local t p
     for t in gcc cc windres cmake mingw32-make; do
       p="$(command -v "$t" 2>/dev/null || true)"
       [[ -n "$p" ]] || { echo "[err] required tool not found: $t"; exit 1; }
 
-      # normalize resolved path as well (some shells may return C:\... or /c/...)
       p="$(norm_msys_path "$p")"
 
       case "$p" in
@@ -98,7 +89,6 @@ function find_msys2_mingw64_path() {
       esac
     done
 
-    # ---- hard probe: windows.h must preprocess ----
     printf '#include <windows.h>\nint x;\n' > .__probe.c
     gcc -E .__probe.c -o /dev/null >/dev/null 2>&1 || {
       rm -f .__probe.c
@@ -112,6 +102,8 @@ function find_msys2_mingw64_path() {
 }
 
 function toBuild() {
+    local tags=""
+    if [[ "$RUN_MODE" == release ]]; then tags=release; fi
     rm -rf ${build_path}/${RUN_MODE}
     mkdir -p ${build_path}/${RUN_MODE}
 
@@ -137,21 +129,15 @@ function toBuild() {
         mkdir -p ${build_path}/${RUN_MODE}/darwin/arm64
         mkdir -p ${build_path}/${RUN_MODE}/darwin/universal
 
-        # 处理图标文件
         create_mac_resource
 
-        # Build for macOS x64
         CGO_LDFLAGS="-lpthread -framework OpenGL"
-        CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 CGO_LDFLAGS=$CGO_LDFLAGS go build -o "${build_path}/${RUN_MODE}/darwin/amd64/${product_name}" -trimpath -ldflags "${ld_flag_master}" .
+        CGO_ENABLED=1 GOOS=darwin GOARCH=amd64 CGO_LDFLAGS=$CGO_LDFLAGS go build -tags "$tags" -o "${build_path}/${RUN_MODE}/darwin/amd64/${product_name}" -trimpath -ldflags "${ld_flag_master}" .
         chmod a+x "${build_path}/${RUN_MODE}/darwin/amd64/${product_name}"
-#        package_macos_app "${build_path}/${RUN_MODE}/darwin/amd64" "amd64"
 
-        # Build for macOS arm64
-        CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 CGO_LDFLAGS=$CGO_LDFLAGS go build -o "${build_path}/${RUN_MODE}/darwin/arm64/${product_name}" -trimpath -ldflags "${ld_flag_master}" .
+        CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 CGO_LDFLAGS=$CGO_LDFLAGS go build -tags "$tags" -o "${build_path}/${RUN_MODE}/darwin/arm64/${product_name}" -trimpath -ldflags "${ld_flag_master}" .
         chmod a+x "${build_path}/${RUN_MODE}/darwin/arm64/${product_name}"
-#        package_macos_app "${build_path}/${RUN_MODE}/darwin/arm64" "arm64"
 
-        # 合并二进制文件
         echo "merge ${product_name} darwin amd64 and arm64 to universal"
         lipo -create -output ${build_path}/${RUN_MODE}/darwin/universal/${product_name} ${build_path}/${RUN_MODE}/darwin/amd64/${product_name} ${build_path}/${RUN_MODE}/darwin/arm64/${product_name}
         chmod a+x ${build_path}/${RUN_MODE}/darwin/universal/${product_name}
@@ -164,7 +150,7 @@ function toBuild() {
 
         if [[ -n "$extend_name_agent" ]]; then
             echo "build ${product_name}_${extend_name_agent}"
-            CC=x86_64-linux-musl-gcc GOARCH=amd64 GOOS=linux CGO_ENABLED=1 CGO_LDFLAGS="-static" go build -o ${build_path}/${RUN_MODE}/${product_name}_${extend_name_agent}/${product_name}_${extend_name_agent} -trimpath -ldflags "${ld_flag_master}" ./${product_name}_${extend_name_agent}/${product_name}_${extend_name_agent}.go \
+            CC=x86_64-linux-musl-gcc GOARCH=amd64 GOOS=linux CGO_ENABLED=1 CGO_LDFLAGS="-static" go build -tags "$tags" -o ${build_path}/${RUN_MODE}/${product_name}_${extend_name_agent}/${product_name}_${extend_name_agent} -trimpath -ldflags "${ld_flag_master}" ./${product_name}_${extend_name_agent}/${product_name}_${extend_name_agent}.go \
             && chmod a+x ${build_path}/${RUN_MODE}/${product_name}_${extend_name_agent}/${product_name}_${extend_name_agent} \
             && cp ./example_files/${product_name}_${extend_name_agent}.service ${build_path}/${RUN_MODE}/${product_name}_${extend_name_agent} \
             && cp ./example_files/install_${product_name}_${extend_name_agent}.sh ${build_path}/${RUN_MODE}/${product_name}_${extend_name_agent} \
@@ -176,18 +162,15 @@ function toBuild() {
     elif [[ "$OS_TYPE" == "Windows" ]]; then
 
       find_msys2_mingw64_path
-      # Build for Windows x64
       mkdir -p ${build_path}/${RUN_MODE}/windows/amd64
 
       generate_windows_package_file
 
-      # x86_64-w64-mingw32-windres -i main.rc -o main.syso -O coff
-#      windres -i main.rc -o main.syso -O coff
       "$MSYS2_WINDRES" -i main.rc -o main.syso -O coff
 
       CGO_LDFLAGS="-static -static-libgcc -static-libstdc++ -lglu32 -lopengl32 -lgdiplus -lole32 -luuid -lcomctl32 -lws2_32 -lmsvcrt"
 
-      CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++ GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CGO_LDFLAGS=$CGO_LDFLAGS go build -a -trimpath -ldflags "${ld_flag_master} -H windowsgui -w -s" -o ${build_path}/${RUN_MODE}/windows/amd64/${product_name}.exe
+      CC=x86_64-w64-mingw32-gcc CXX=x86_64-w64-mingw32-g++ GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CGO_LDFLAGS=$CGO_LDFLAGS go build -tags "$tags" -a -trimpath -ldflags "${ld_flag_master} -H windowsgui -w -s" -o ${build_path}/${RUN_MODE}/windows/amd64/${product_name}.exe
       chmod a+x ${build_path}/${RUN_MODE}/windows/amd64/${product_name}.exe
 
       rm -rf ./main.rc
@@ -212,7 +195,7 @@ function toBuild() {
 
       mkdir -p ${build_path}/${RUN_MODE}/linux/${goarch}
 
-      CGO_ENABLED=1 GOOS=linux GOARCH=${goarch} go build -trimpath -ldflags "${ld_flag_master}" -o ${build_path}/${RUN_MODE}/linux/${goarch}/${product_name} .
+      CGO_ENABLED=1 GOOS=linux GOARCH=${goarch} go build -tags "$tags" -trimpath -ldflags "${ld_flag_master}" -o ${build_path}/${RUN_MODE}/linux/${goarch}/${product_name} .
       chmod a+x ${build_path}/${RUN_MODE}/linux/${goarch}/${product_name}
 
       package_linux_files "${goarch}"
@@ -234,9 +217,7 @@ function package_linux_binary_files(){
 
 
 function generate_windows_package_file() {
-    # 动态生成 main.rc 文件
     cat <<EOL > main.rc
-#include "winver.h"
 
 1 ICON "favicon.ico"
 
@@ -244,11 +225,8 @@ VS_VERSION_INFO VERSIONINFO
 FILEVERSION 1,0,0,0
 PRODUCTVERSION 1,0,0,0
 FILEFLAGSMASK 0x3fL
-#ifdef _DEBUG
 FILEFLAGS 0x1L
-#else
 FILEFLAGS 0x0L
-#endif
 FILEOS 0x4L
 FILETYPE 0x1L
 FILESUBTYPE 0x0L
@@ -293,21 +271,12 @@ function package_windows_files() {
 
     echo "[package] Packaging Windows files: ${pkg_name}"
 
-    # ----------------------------
-    # 1) Fallback to zip
-    # ----------------------------
     if command -v zip >/dev/null 2>&1; then
         echo "[package] Using zip"
         zip -r "${pkg_path}" "./${product_name}" >/dev/null
-    # ----------------------------
-    # 2) Prefer 7z
-    # ----------------------------
     elif command -v 7z >/dev/null 2>&1; then
         echo "[package] Using 7z"
         7z a "${pkg_path}" "./${product_name}" >/dev/null
-    # ----------------------------
-    # 3) Final fallback: PowerShell Compress-Archive
-    # ----------------------------
     else
         echo "[package] 7z/zip not found, using PowerShell Compress-Archive"
 
@@ -368,10 +337,8 @@ function package_macos_app() {
     mkdir -p ${macos_dir}
     mkdir -p ${resources_dir}
 
-    # 将可执行文件移动到MacOS目录
     mv "${build_dir}/${product_name}" ${macos_dir}/
 
-    # 创建Info.plist文件
     cat > ${contents_dir}/Info.plist <<EOL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -397,19 +364,18 @@ function package_macos_app() {
 </plist>
 EOL
 
-    # 将配置文件移动到Resources目录
     if [ -d "${build_path}/${RUN_MODE}/conf" ]; then
         mv "${build_path}/${RUN_MODE}/conf" ${resources_dir}/
     fi
 
 
-    # 创建最终的.app包
     cd ${build_dir}
     echo "---------current path $(pwd)-----------"
     cp ../AppIcon.icns ./${product_name}.app/Contents/Resources/AppIcon.icns
 
-    # 打包成 DMG
-    create-dmg \
+    local dmg_args=()
+    if [[ ${RUNNER_ENVIRONMENT:-} == self-hosted ]]; then dmg_args+=(--skip-jenkins); fi
+    create-dmg "${dmg_args[@]}" \
       --volname "${product_name}_${RUN_MODE}_${CURRENT_VERSION}_darwin_${arch}_Installer" \
       --volicon "../AppIcon.icns" \
       --background "../../../../resources/imgs/dmg_bg.png" \
@@ -462,4 +428,5 @@ function handlerunMode() {
     fi
 }
 
-handlerunMode "$1" && toBuild
+handlerunMode "$1"
+toBuild

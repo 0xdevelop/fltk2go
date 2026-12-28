@@ -12,7 +12,7 @@ func (f *fixture) requeue(env ...string) (string, error) {
 	cmd := exec.Command("/bin/bash", ".github/scripts/requeue.sh")
 	cmd.Dir = f.work
 	cmd.Env = append(append(append([]string{}, f.env...),
-		"RUN_ID=101", "RUN_ATTEMPT=1", "RUN_WORKFLOW=FLTK_Prebuild", "RUN_SECONDS=900",
+		"RUN_ID=101", "RUN_ATTEMPT=1", "RUN_WORKFLOW=Release_Build", "RUN_SECONDS=900",
 		"HEAD_REPO=owner/repo", "HEAD_BRANCH=main", "HEAD_SHA=new",
 		"REQUEUE_API_WAIT=0", "REQUEUE_BACKOFF=0"), env...)
 	out, err := cmd.CombinedOutput()
@@ -60,10 +60,9 @@ func TestRequeueReportsUnreadableRun(t *testing.T) {
 	f.wantLog("")
 }
 
-// requeue.yml normally reruns the jobs; release.sh must not do it again.
+// The local command does not watch or race the queue workflow.
 func TestReleaseLeavesRerunToWorkflow(t *testing.T) {
 	f := newFixture(t)
-	f.mustRelease([]string{"PLAN_101=queue success", "FAKE_REQUEUED=1", "FLTK2GO_RELEASE_QUEUE_WAIT=300"})
-	f.wantLog("dispatch")
-	f.wantReleased()
+	f.mustRelease([]string{"PLAN_101=queue"})
+	f.wantLog("")
 }

@@ -189,22 +189,21 @@ go run ./counter/main.go      # 单个示例，可在 IDE 里断点调试
 
 产物落在 `libs/<库名>/<系统>/<架构>/`，每份带一个清单文件，记录上游版本与构建信息。
 
-发版跑 `./release.sh`。它先触发线上 `FLTK_Prebuild`。各平台编完后，直接把该平台的 `libs/fltk` 目录、共享头文件和对应 cgo 提交并推到 `main`。四端都推完、钉住同一个提交并核对后，再调用现有的 `./git_tag.sh`。`git_tag.sh` 本身不改。
+### 发布示例与 SDK
 
-线上 runner 一直排不到时，GitHub 约 15 分钟后会取消该任务，macOS 上较常见。`Requeue` 工作流会在线上识别这种情况，只把没分到机器的平台重新排队，已完成的平台不重编，直到进入下一环节；发版流程最多运行 40 次，`Test` 最多 4 次。它不依赖发版人的电脑。编译报错等其他失败不会重试。
+业务提交先在本机跑 `./build.sh`，通过后提交并同步 `main`。在干净且与远端一致的 `main` 运行一次 `./release.sh` 或 `./git_tag.sh`。两者使用同一个升版入口，只向 `main` 推送配置版本和本版 changelog。后续由 Actions 独立完成，可以关机。
 
-`release.sh` 会跟着等待。若线上 5 分钟内没有重排，它才自己重跑失败的任务。预编译完成后的打标签仍由 `release.sh` 执行，所以脚本中断后要续跑一次。
+1. `PreBuild` 分别在 macOS、Windows、Linux amd64 和 Linux arm64 原生编译 FLTK。各平台直接写回自己的静态库、配置、清单和 cgo，校验共享头文件。遇到业务提交或不一致的头文件立即停止，保留已成功的库提交。无需中转 artifact。
+2. `Prepare` 锁定四端写回后的同一提交和 FLTK 上游版本。`Build` 按平台复核静态库、执行测试、分别打正式包和测试包。正式包使用 Go 的 `release` 构建标签关闭调试服务。两个 universal DMG、六个 ZIP 逐个检查架构、源码提交和构建模式，上传草稿后下载比对。
+3. 八个包全部通过才公开 Release 和版本标签。回读 GitHub Latest 和最高正式标签后更新 `latest`，再按实际成功版本保留两版。下一次开发前用 `git pull --ff-only` 取回线上写入的库。
 
-脚本中断、电脑休眠或失败原因已排除后，这样续跑：
+默认用 GitHub 托管机。自托管 Mac 需有 `self-hosted`、`macOS`、`ARM64` 标签并装好 Xcode 工具、CMake、create-dmg、gh、jq。设置仓库变量 `USE_SELF_HOSTED_MAC=true` 后，SDK 和示例打包都走该机器。普通 PR 测试继续用托管机。
 
-```shell
-./release.sh --resume            # 续跑最近一次发版
-./release.sh --resume <run-id>   # 续跑指定的 Actions 运行
-```
+排队失败且确认未拿到 runner 时，`Requeue` 自动只重排失败作业，发版上限 40 次，普通测试上限 4 次。编译、测试和验包失败保留错误。临时故障排除后在 Actions 原运行选择 **Re-run failed jobs**。本机已有 gh 时也可以运行 `./release.sh --resume [run-id]`。不带编号时取最近一次推送触发的发布。原提交之后出现其他代码时拒绝续跑。
 
-如果标签已推送，只续跑发布构建，不会重复打标签。期间 `main` 有静态库以外的新提交时会拒绝续跑，需重新发版。代码本身有错要先修复再重新发版，因为续跑用的仍是原来的提交。
+手动运行 `Release_Build` 时，`full` 可补跑完整发布，`prebuild` 仅编译检查 SDK，`release` 和 `test` 只打指定包，`verify` 本次跑完整验包且不上传，`latest` 修复已发布版本的别名，`cleanup` 单独清理。代码出错保留版本号，修复后发下一版。
 
-重试次数和间隔（秒）可用 `FLTK2GO_RELEASE_QUEUE_RETRIES`、`FLTK2GO_RELEASE_QUEUE_WAIT` 调整，默认 40 次、300 秒。间隔指等待线上重排的时间。
+发布参数见 [release.json](.github/release.json)，由已安装 xjb-coding 的 `scripts/release/render.mjs` 在临时目录生成后对照合并。开发本仓无需安装插件，项目专属编译和写回集中在 [fltk.sh](.github/scripts/fltk.sh)。
 
 ---
 

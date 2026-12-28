@@ -1,312 +1,62 @@
-name: FLTK_Prebuild
-
-run-name: fltk-prebuild ${{ inputs.request_id }}
-
+name: SDK_PreBuild
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      source_sha:
-        description: Commit to build
+      operation:
+        type: string
         required: true
-      request_id:
-        description: Unique id of this release request
-        required: true
-      author_name:
-        description: Git author name of the release initiator
-        required: true
-      author_email:
-        description: Git author email of the release initiator
-        required: true
+env:
+  OPERATION: ${{ inputs.operation }}
 
 permissions:
   contents: write
-
-# Commits go to the branch the workflow was dispatched on: main for a release,
-# any other branch for a rehearsal.
-env:
-  TARGET_BRANCH: ${{ github.ref_name }}
-
-concurrency:
-  group: fltk-prebuild-${{ github.ref_name }}
-  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  prepare:
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout target branch
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 0
-
-      - name: Check source is current branch head
-        shell: bash
-        env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
-        run: |
-          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          git fetch origin "$TARGET_BRANCH"
-          test "$(git rev-parse "origin/${TARGET_BRANCH}")" = "$SOURCE_SHA"
-
-  build:
-    needs: prepare
-    runs-on: ${{ matrix.os }}
+  SDK:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            goos: darwin
+          - os: darwin
             arch: universal
-            cgo: cgo_darwin_universal.go
-          - os: windows-latest
-            goos: windows
+            runner: macos-15
+            ext: dmg
+            selfHosted: [self-hosted, macOS, ARM64]
+          - os: windows
             arch: amd64
-            cgo: cgo_windows_amd64.go
-          - os: ubuntu-24.04
-            goos: linux
+            runner: windows-latest
+            ext: zip
+          - os: linux
             arch: amd64
-            cgo: cgo_linux_amd64.go
-          - os: ubuntu-24.04-arm
-            goos: linux
+            runner: ubuntu-24.04
+            ext: zip
+          - os: linux
             arch: arm64
-            cgo: cgo_linux_arm64.go
+            runner: ubuntu-24.04-arm
+            ext: zip
+    runs-on: ${{ (vars.USE_SELF_HOSTED == 'true' || (matrix.os == 'darwin' && vars.USE_SELF_HOSTED_MAC == 'true')) && matrix.selfHosted || matrix.runner }}
+    env:
+      TARGET_OS: ${{ matrix.os }}
+      TARGET_ARCH: ${{ matrix.arch }}
+      TARGET_EXT: ${{ matrix.ext }}
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.source_sha }}
           fetch-depth: 0
-
-      - name: Check source commit
-        shell: bash
+      - id: source
+        run: bash .github/release.sh source
+      - uses: actions/setup-go@v7
+        with: {"go-version-file":"go.mod"}
+      - name: Build SDK
+        if: steps.source.outputs.skip != 'true'
         env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
-        run: |
-          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$SOURCE_SHA" = "$GITHUB_SHA"
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-
-      - name: Install Linux build tools
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential cmake zip libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxfixes-dev libxcursor-dev libxft-dev libxrender-dev libfontconfig1-dev
-
-      - name: Set up MSYS2
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Invoke-WebRequest -Uri https://github.com/msys2/msys2-installer/releases/download/2025-02-21/msys2-x86_64-20250221.exe -OutFile msys2-install.exe
-          .\msys2-install.exe --script --accept-licenses --confirm-command --root C:/msys64
-          C:\msys64\usr\bin\bash -lc "pacman -Syu --noconfirm"
-          C:\msys64\usr\bin\bash -lc "pacman -S --noconfirm base-devel mingw-w64-x86_64-binutils mingw-w64-x86_64-toolchain mingw-w64-x86_64-make git mingw-w64-x86_64-cmake"
-          echo "C:\msys64\mingw64\bin;$env:PATH" | Out-File -Encoding ASCII -Append $env:GITHUB_PATH
-
-      - name: Build FLTK
-        shell: bash
+          SOURCE_SHA: ${{ steps.source.outputs.base }}
+        run: bash .github/scripts/fltk.sh sdk
+      - name: Commit SDK
+        if: steps.source.outputs.skip != 'true' && inputs.operation == 'full'
         env:
-          TARGET_GOOS: ${{ matrix.goos }}
-          TARGET_ARCH: ${{ matrix.arch }}
-        run: |
-          chmod a+x ./build_fltk.sh
-          ./build_fltk.sh
-          go run ./fltk_build/check_prebuild.go ./fltk_build/include_hash.go platform . "$TARGET_GOOS" "$TARGET_ARCH"
-
-      - name: Commit and push this platform
-        shell: bash
-        env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
-          TARGET_GOOS: ${{ matrix.goos }}
-          TARGET_ARCH: ${{ matrix.arch }}
-          TARGET_CGO: ${{ matrix.cgo }}
-          AUTHOR_NAME: ${{ inputs.author_name }}
-          AUTHOR_EMAIL: ${{ inputs.author_email }}
-        run: |
-          set -euo pipefail
-          test -n "$AUTHOR_NAME"
-          test -n "$AUTHOR_EMAIL"
-          libdir="libs/fltk/${TARGET_GOOS}/${TARGET_ARCH}"
-          test -f "${libdir}/libfltk.a"
-          test -f "${libdir}/FL/fl_config.h"
-          test -f "${libdir}/fltk2go.manifest.json"
-          test -f "fltk_bridge/${TARGET_CGO}"
-          test -d libs/fltk/include
-          if grep -E '/home/runner|/Users/runner|/Users/|/home/|D:/a/|C:/msys64|C:\\msys64' "fltk_bridge/${TARGET_CGO}"; then
-            echo "cgo file still contains a runner path"
-            exit 1
-          fi
-
-          out="${RUNNER_TEMP}/fltk-out"
-          rm -rf "$out"
-          mkdir -p "$out/libs/fltk/${TARGET_GOOS}" "$out/fltk_bridge"
-          cp -R "$libdir" "$out/libs/fltk/${TARGET_GOOS}/${TARGET_ARCH}"
-          cp -R libs/fltk/include "$out/libs/fltk/include"
-          cp "fltk_bridge/${TARGET_CGO}" "$out/fltk_bridge/${TARGET_CGO}"
-          git reset --hard HEAD
-          git clean -fd -- libs/fltk fltk_bridge
-
-          pushed=0
-          for attempt in 1 2 3 4 5 6 7 8; do
-            git fetch origin "$TARGET_BRANCH"
-            git merge-base --is-ancestor "$SOURCE_SHA" "origin/${TARGET_BRANCH}"
-            allowed='^(libs/fltk/include/|libs/fltk/darwin/universal/|libs/fltk/windows/amd64/|libs/fltk/linux/amd64/|libs/fltk/linux/arm64/|fltk_bridge/cgo_darwin_universal\.go$|fltk_bridge/cgo_windows_amd64\.go$|fltk_bridge/cgo_linux_amd64\.go$|fltk_bridge/cgo_linux_arm64\.go$)'
-            while IFS= read -r path; do
-              [ -n "$path" ] || continue
-              if ! printf '%s\n' "$path" | grep -Eq "$allowed"; then
-                echo "unexpected path between source and ${TARGET_BRANCH}: $path"
-                exit 1
-              fi
-            done < <(git diff --no-renames --name-only "$SOURCE_SHA" "origin/${TARGET_BRANCH}")
-            git checkout -B "$TARGET_BRANCH" "origin/${TARGET_BRANCH}"
-            git reset --hard "origin/${TARGET_BRANCH}"
-            rm -rf "$libdir"
-            mkdir -p "libs/fltk/${TARGET_GOOS}"
-            cp -R "$out/libs/fltk/${TARGET_GOOS}/${TARGET_ARCH}" "$libdir"
-            cp "$out/fltk_bridge/${TARGET_CGO}" "fltk_bridge/${TARGET_CGO}"
-
-            if diff -rq "$out/libs/fltk/include" libs/fltk/include >/dev/null; then
-              :
-            elif git diff --quiet "$SOURCE_SHA" HEAD -- libs/fltk/include; then
-              rm -rf libs/fltk/include
-              cp -R "$out/libs/fltk/include" libs/fltk/include
-            else
-              echo "shared headers changed by another platform and differ from this build"
-              exit 1
-            fi
-
-            git add "$libdir" "fltk_bridge/${TARGET_CGO}" libs/fltk/include
-            if git diff --cached --quiet; then
-              echo "${TARGET_GOOS}/${TARGET_ARCH} already matches ${TARGET_BRANCH}"
-              pushed=1
-              break
-            fi
-            git -c user.name="$AUTHOR_NAME" -c user.email="$AUTHOR_EMAIL" commit --author="${AUTHOR_NAME} <${AUTHOR_EMAIL}>" -m "build(fltk): 更新 ${TARGET_GOOS}/${TARGET_ARCH} 静态库"
-            if git log -1 --format=%B | grep -E 'Co-authored-by:|Signed-off-by:'; then
-              echo "commit message contains a trailer"
-              exit 1
-            fi
-            if git push origin "HEAD:refs/heads/${TARGET_BRANCH}"; then
-              pushed=1
-              break
-            fi
-            echo "push rejected, retry ${attempt}"
-            git reset --hard HEAD
-            sleep $((attempt * 2))
-          done
-          test "$pushed" = 1
-
-  pin:
-    needs: build
-    runs-on: ubuntu-24.04
-    outputs:
-      sha: ${{ steps.pin.outputs.sha }}
-    steps:
-      - name: Checkout target branch
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-
-      - name: Pin target branch
-        id: pin
-        shell: bash
-        env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
-        run: |
-          set -euo pipefail
-          sha="$(git rev-parse HEAD)"
-          git merge-base --is-ancestor "$SOURCE_SHA" "$sha"
-          allowed='^(libs/fltk/include/|libs/fltk/darwin/universal/|libs/fltk/windows/amd64/|libs/fltk/linux/amd64/|libs/fltk/linux/arm64/|fltk_bridge/cgo_darwin_universal\.go$|fltk_bridge/cgo_windows_amd64\.go$|fltk_bridge/cgo_linux_amd64\.go$|fltk_bridge/cgo_linux_arm64\.go$)'
-          while IFS= read -r path; do
-            [ -n "$path" ] || continue
-            if ! printf '%s\n' "$path" | grep -Eq "$allowed"; then
-              echo "unexpected path between source and ${TARGET_BRANCH}: $path"
-              exit 1
-            fi
-          done < <(git diff --no-renames --name-only "$SOURCE_SHA" "$sha")
-          go run ./fltk_build/check_prebuild.go ./fltk_build/include_hash.go revisions .
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-
-  verify:
-    name: verify ${{ matrix.goos }}-${{ matrix.arch }} ${{ needs.pin.outputs.sha }}
-    needs: pin
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            goos: darwin
-            arch: universal
-          - os: windows-latest
-            goos: windows
-            arch: amd64
-          - os: ubuntu-24.04
-            goos: linux
-            arch: amd64
-          - os: ubuntu-24.04-arm
-            goos: linux
-            arch: arm64
-    steps:
-      - name: Checkout pinned commit
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.pin.outputs.sha }}
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-
-      - name: Install Linux link tools
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential zip libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxext-dev libxinerama-dev libxfixes-dev libxcursor-dev libxft-dev libxrender-dev libfontconfig1-dev
-
-      - name: Install macOS package tools
-        if: runner.os == 'macOS'
-        run: brew install create-dmg
-
-      - name: Set up MSYS2
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Invoke-WebRequest -Uri https://github.com/msys2/msys2-installer/releases/download/2025-02-21/msys2-x86_64-20250221.exe -OutFile msys2-install.exe
-          .\msys2-install.exe --script --accept-licenses --confirm-command --root C:/msys64
-          C:\msys64\usr\bin\bash -lc "pacman -Syu --noconfirm"
-          C:\msys64\usr\bin\bash -lc "pacman -S --noconfirm base-devel mingw-w64-x86_64-binutils mingw-w64-x86_64-toolchain mingw-w64-x86_64-make git mingw-w64-x86_64-cmake"
-          echo "C:\msys64\mingw64\bin;$env:PATH" | Out-File -Encoding ASCII -Append $env:GITHUB_PATH
-
-      - name: Check committed libraries
-        shell: bash
-        env:
-          TARGET_GOOS: ${{ matrix.goos }}
-          TARGET_ARCH: ${{ matrix.arch }}
-        run: go run ./fltk_build/check_prebuild.go ./fltk_build/include_hash.go platform . "$TARGET_GOOS" "$TARGET_ARCH"
-
-      # Uses the runner this job already has, see test.yml.
-      - name: Test on macOS
-        if: runner.os == 'macOS'
-        run: |
-          go test -count=1 ./...
-          cd examples && go test -count=1 ./...
-
-      - name: Link examples
-        shell: bash
-        run: |
-          cd ./examples
-          chmod a+x ./build_example.sh
-          ./build_example.sh
-          ./build_example.sh test
+          SOURCE_SHA: ${{ steps.source.outputs.base }}
+        run: bash .github/scripts/fltk.sh commit

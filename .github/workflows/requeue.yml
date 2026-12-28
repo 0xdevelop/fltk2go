@@ -2,10 +2,9 @@ name: Requeue
 
 run-name: requeue ${{ github.event.workflow_run.name }} ${{ github.event.workflow_run.id }} after attempt ${{ github.event.workflow_run.run_attempt }}
 
-# Runs from the default branch, so it also covers release tags.
 on:
   workflow_run:
-    workflows: [FLTK_Prebuild, Release_Build, Test]
+    workflows: [Release_Build, Test]
     types: [completed]
 
 permissions:
