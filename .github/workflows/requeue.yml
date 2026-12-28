@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   requeue:
-    if: github.event.workflow_run.conclusion != 'success'
+    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
