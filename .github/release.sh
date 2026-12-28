@@ -75,20 +75,30 @@ release_upload() {
         select(.draft and .tag_name==$t and .target_commitish==$s) | [.assets[] | select(.name==$f)]') || return 1
     if [[ $info != '[]' ]]; then
         id=$(jq -b -er '.[0].id' <<< "$info") || return 1
-        if jq -b -e --arg h "$hash" '.[0] | .state=="uploaded" and .digest==("sha256:"+$h) and .label==(.name+" "+$h)' <<< "$info" >/dev/null; then
+        if jq -b -e --arg h "$hash" '.[0] | .state=="uploaded" and .digest==("sha256:"+$h)' <<< "$info" >/dev/null; then
+            if ! jq -b -e '.[0] | ((.label // "") == "" or .label == .name)' <<< "$info" >/dev/null; then
+                gh api -X PATCH "$repo/releases/assets/$id" -f label='' --silent || return 1
+            fi
             echo "$id"
             return
         fi
         [[ $id =~ ^[0-9]+$ ]] || return 1
         gh api -X DELETE "$repo/releases/assets/$id" --silent || return 1
     fi
-    gh api -X POST -H 'Content-Type: application/octet-stream' --input "$path" \
-        "https://uploads.github.com/$repo/releases/$DRAFT_ID/assets?name=$file&label=$file%20$hash" --jq .id
+    local uploaded
+    uploaded=$(gh api -X POST -H 'Content-Type: application/octet-stream' --input "$path" \
+        "https://uploads.github.com/$repo/releases/$DRAFT_ID/assets?name=$file") || return 1
+    jq -b -er --arg f "$file" --arg h "$hash" '
+        select(.name==$f and .state=="uploaded" and .digest==("sha256:"+$h) and
+            ((.label // "") == "" or .label == .name)) | .id' <<< "$uploaded"
 }
 
 release_download() {
     gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$1" > "$RUNNER_TEMP/$file" || return 1
     [[ $(release_hash "$RUNNER_TEMP/$file") == "$2" ]] || { echo "回读摘要不一致 $file" >&2; return 1; }
+    gh api "$repo/releases/assets/$1" | jq -b -e --arg f "$file" --arg h "$2" '
+        .name==$f and .state=="uploaded" and .digest==("sha256:"+$h)' >/dev/null ||
+        { echo "附件摘要不一致 $file" >&2; return 1; }
 }
 
 release_verify() {
@@ -123,7 +133,7 @@ release_complete() {
         (if .draft then .tag_name==$t else .tag_name==$v end) and
         ([.assets[].name]|sort)==($names|sort) and
         all(.assets[]; .state=="uploaded" and .size>0 and
-            (.digest|test("^sha256:[0-9a-f]{64}$")) and .label==(.name+" "+(.digest|ltrimstr("sha256:"))))' >/dev/null
+            (.digest|test("^sha256:[0-9a-f]{64}$")) and ((.label // "") == "" or .label == .name))' >/dev/null
 }
 
 release_promote() {
