@@ -191,15 +191,15 @@ go run ./counter/main.go      # 单个示例，可在 IDE 里断点调试
 
 ### 发布示例与 SDK
 
-业务提交先在本机跑 `./build.sh`，通过后提交并同步 `main`。在干净且与远端一致的 `main` 运行一次 `./release.sh` 或 `./git_tag.sh`。两者使用同一个升版入口，只向 `main` 推送配置版本和本版 changelog。后续由 Actions 独立完成，可以关机。
+业务提交先在本机跑 `./build.sh`，通过后提交并同步 `main`。在干净且与远端一致的 `main` 运行一次 `./release.sh` 或 `./git_tag.sh`。两者使用同一个升版入口，只向 `main` 推送配置版本和本版 changelog。升版提交标题是 `Prepare release vX.Y.Z_YYYY-MM-DD_HH:MM:SS_UTC`，只表示申请发版。旧标题 `Release:--: v...` 仍可恢复。是否发布成功，以回读 GitHub Latest、最高正式标签和 `latest` 为准。changelog 从远端 `latest` 起算，只略过完整匹配的新旧升版标题。后续由 Actions 独立完成，可以关机。
 
 1. `PreBuild` 分别在 macOS、Windows、Linux amd64 和 Linux arm64 原生编译 FLTK。各平台直接写回自己的静态库、配置、清单和 cgo，校验共享头文件。遇到业务提交或不一致的头文件立即停止，保留已成功的库提交。无需中转 artifact。
 2. `Prepare` 锁定四端写回后的同一提交和 FLTK 上游版本。`Build` 按平台复核静态库、执行测试、分别打正式包和测试包。正式包使用 Go 的 `release` 构建标签关闭调试服务。两个 universal DMG、六个 ZIP 逐个检查架构、源码提交和构建模式，上传草稿后下载比对。
-3. 八个包全部通过才公开 Release 和版本标签。回读 GitHub Latest 和最高正式标签后更新 `latest`，再按实际成功版本保留两版。下一次开发前用 `git pull --ff-only` 取回线上写入的库。
+3. 八个包全部通过才公开 Release 和版本标签。回读 GitHub Latest 和最高正式标签后更新 `latest`，再按实际成功版本保留两版。三处都核对成功后，只删除本仓发布流程生成、版本不高于成功版本且对应运行已结束的草稿。人工草稿、仍在运行、将来版本和核对不清的草稿都保留。草稿清理失败不影响已经发布的结果，可用 `cleanup` 补跑。下一次开发前用 `git pull --ff-only` 取回线上写入的库。
 
 默认用 GitHub 托管机。自托管 Mac 需有 `self-hosted`、`macOS`、`ARM64` 标签并装好 Xcode 工具、CMake、create-dmg、gh、jq。设置仓库变量 `USE_SELF_HOSTED_MAC=true` 后，SDK 和示例打包都走该机器。普通 PR 测试继续用托管机。
 
-排队失败且确认未拿到 runner 时，`Requeue` 自动只重排失败作业，发版上限 40 次，普通测试上限 4 次。编译、测试和验包失败保留错误。临时故障排除后在 Actions 原运行选择 **Re-run failed jobs**。本机已有 gh 时也可以运行 `./release.sh --resume [run-id]`。不带编号时取最近一次推送触发的发布。原提交之后出现其他代码时拒绝续跑。
+排队失败且确认未拿到 runner 时，`Requeue` 自动只重排失败作业，发版上限 40 次，普通测试上限 4 次。Actions 列表里的标题写成 `Release_Build #60 · 第 4 次 · success · 无需重排` 或 `Release_Build #60 · 第 1 次 · failure · 检查是否重排`，用上游工作流名、运行序号、次数和结论。取消、跳过、升版提交跳过 `Test` 和次数用尽都会写明原因。标题不表示已经重排，实际结果看作业日志。`Requeue` 靠运行的 `name` 区分 `Test`，`test.yml` 不宜另设 `run-name`。编译、测试和验包失败保留错误。临时故障排除后在 Actions 原运行选择 **Re-run failed jobs**。本机已有 gh 时也可以运行 `./release.sh --resume [run-id]`。不带编号时取最近一次推送触发的发布。原提交之后出现其他代码时拒绝续跑。
 
 手动运行 `Release_Build` 时，`full` 可补跑完整发布，`prebuild` 仅编译检查 SDK，`release` 和 `test` 只打指定包，`verify` 本次跑完整验包且不上传，`latest` 修复已发布版本的别名，`cleanup` 单独清理。代码出错保留版本号，修复后发下一版。
 

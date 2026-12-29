@@ -140,7 +140,7 @@ func TestReleaseOnlyPushesVersionCommit(t *testing.T) {
 	before := f.git("rev-parse", "HEAD")
 	f.mustRelease(nil)
 	f.wantLog("")
-	if msg := f.git("log", "-1", "--format=%s", "origin/main"); !strings.HasPrefix(msg, "Release:--: v0.0.3_") {
+	if msg := f.git("log", "-1", "--format=%s", "origin/main"); !strings.HasPrefix(msg, "Prepare release v0.0.3_") {
 		t.Fatal(msg)
 	}
 	if paths := f.git("diff", "--name-only", before, "origin/main"); paths != "changelog/v0.0.3.md\nconfig/config.go" {

@@ -28,11 +28,11 @@ fltk_guard() {
     git merge-base --is-ancestor "$base" "$head"
     changes=$(git rev-list "$base..$head")
     for commit in $changes; do
-        [[ $(git rev-list --parents -1 "$commit" | wc -w) -eq 2 ]]
+        [[ $(git rev-list --parents -1 "$commit" | wc -w) -eq 2 ]] || return 1
         subject=$(git log -1 --format=%s "$commit")
         target=${subject#build(fltk): 更新 }
         target=${target% 静态库}
-        [[ $subject == "build(fltk): 更新 $target 静态库" ]]
+        [[ $subject == "build(fltk): 更新 $target 静态库" ]] || return 1
         case $target in darwin/universal|windows/amd64|linux/amd64|linux/arm64) ;; *) exit 1 ;; esac
         git diff --quiet --no-renames "$commit^" "$commit" -- . \
             ":(exclude)libs/fltk/$target/" ':(exclude)libs/fltk/include/' \

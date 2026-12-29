@@ -28,6 +28,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (startsWith(github.event.head_commit.message, 'Release:--: v') ||
+       startsWith(github.event.head_commit.message, 'Prepare release v') ||
        inputs.operation == 'full' || inputs.operation == 'prebuild')
     permissions:
       contents: write
@@ -42,7 +43,8 @@ jobs:
       (needs.PreBuild.result == 'success' ||
        (needs.PreBuild.result == 'skipped' && inputs.operation && inputs.operation != 'full')) &&
       github.ref == 'refs/heads/main' &&
-      (startsWith(github.event.head_commit.message, 'Release:--: v') || inputs.operation)
+      (startsWith(github.event.head_commit.message, 'Release:--: v') ||
+       startsWith(github.event.head_commit.message, 'Prepare release v') || inputs.operation)
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -145,6 +147,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:

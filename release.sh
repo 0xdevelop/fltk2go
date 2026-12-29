@@ -14,7 +14,7 @@ fi
 [[ $run =~ ^[0-9]+$ ]] || exit 2
 source_sha=$(gh run view "$run" --json workflowName,headBranch,headSha,conclusion \
     --jq 'select(.workflowName=="Release_Build" and .headBranch=="main" and (.conclusion=="failure" or .conclusion=="cancelled")) | .headSha')
-[[ $source_sha =~ ^[0-9a-f]{40}$ ]]
+[[ $source_sha =~ ^[0-9a-f]{40}$ ]] || exit 1
 git fetch --no-tags origin main
 bash .github/scripts/fltk.sh guard "$source_sha" "$(git rev-parse FETCH_HEAD)"
 gh run rerun "$run" --failed

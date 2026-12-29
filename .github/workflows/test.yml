@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   test:
-    if: "!startsWith(github.event.head_commit.message, 'Release:--: v')"
+    if: "!startsWith(github.event.head_commit.message, 'Release:--: v') && !startsWith(github.event.head_commit.message, 'Prepare release v')"
     name: ${{ matrix.os }}
     strategy:
       fail-fast: false
