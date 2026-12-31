@@ -1,7 +1,14 @@
 """用本地裸仓和模拟的 gh 检查 release.sh 与 git_tag.sh。用法：python3 .github/scripts/test_release.py"""
-import os, pathlib, re, shutil, subprocess, tempfile, unittest
+import os, pathlib, re, subprocess, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# 用固定的配置替换本仓配置，所以这个文件各仓逐字相同
+CONFIG = {
+    "release.sh": {"prebuild": ".github/scripts/platform.sh sdk", "prebuild_files": "libs/sdk bridge", "check": "",
+                   "build": ".github/scripts/platform.sh package", "keep": "2"},
+    "git_tag.sh": {"config": "config/config.go", "key": "ProjectVersion"},
+}
 
 # Release 的状态存在 $STATE/<版本>：true 是草稿，false 已公开
 GH = r'''#!/usr/bin/env bash
@@ -17,10 +24,17 @@ esac
 '''
 PLATFORM = r'''
 case "$1" in
-    sdk) mkdir -p libs/fltk/$TARGET_OS; echo "$LIB" > libs/fltk/$TARGET_OS/lib.a; echo "${HEADER:-same}" > libs/fltk/common.h; [[ -z ${STRAY:-} ]] || echo x > code.txt ;;
+    sdk) mkdir -p libs/sdk/$TARGET_OS; echo "$LIB" > libs/sdk/$TARGET_OS/lib.a; echo "${HEADER:-same}" > libs/sdk/common.h; [[ -z ${STRAY:-} ]] || echo x > code.txt ;;
     package) grep -q "$VERSION" config/config.go && [[ -z ${FAIL_BUILD:-} ]] ;;
 esac
 '''
+
+
+def configure(script, values):
+    for key, value in values.items():
+        script, count = re.subn(rf"(?m)^{key}=('[^']*'|\S*)", lambda _: f"{key}='{value}'", script)
+        assert count == 1, key
+    return script
 
 
 class Release(unittest.TestCase):
@@ -38,10 +52,10 @@ class Release(unittest.TestCase):
                     **{f"GIT_{role}_{key}": "t@example.invalid" for role in ("AUTHOR", "COMMITTER") for key in ("NAME", "EMAIL")}}
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", self.remote], check=True, env=self.env)
         self.dev = self.clone()
-        for name in ("release.sh", "git_tag.sh"):
-            shutil.copy(ROOT / name, self.dev / name)
-        self.write(self.dev / ".github/scripts/fltk.sh", PLATFORM)
-        self.write(self.dev / "fltk_bridge/keep", "")
+        for name, values in CONFIG.items():
+            self.write(self.dev / name, configure((ROOT / name).read_text(), values)).chmod(0o755)
+        self.write(self.dev / ".github/scripts/platform.sh", PLATFORM)
+        self.write(self.dev / "bridge/keep", "")
         self.write(self.dev / "config/config.go", 'const (\n\tProjectName    = "r"\n\tProjectVersion = "v0.0.9"\n)\n')
         self.push("first")
         self.git(self.dev, "push", "-q", "origin", "HEAD:refs/tags/v0.0.9", "HEAD:refs/tags/latest")
@@ -70,8 +84,8 @@ class Release(unittest.TestCase):
     def refs(self):
         return self.git(self.remote, "show-ref")
 
-    def run_step(self, where, *args, ok=True, script="./release.sh", **env):
-        result = subprocess.run(["bash", script, *args], cwd=where, text=True, capture_output=True, env={**self.env, **env})
+    def run_step(self, where, *args, ok=True, script="./release.sh", stdin="", **env):
+        result = subprocess.run(["bash", script, *args], cwd=where, text=True, input=stdin, capture_output=True, env={**self.env, **env})
         self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
         return result.stdout + result.stderr
 
@@ -123,6 +137,15 @@ class Release(unittest.TestCase):
         self.run_step(job, "build", ok=False, VERSION=version, FAIL_BUILD="1")
         self.assertEqual((self.refs(), self.pin()[1]), (before, version))
 
+    def test_release_waits_for_every_platform(self):
+        """任一平台失败时 GitHub 会跳过 Release 任务，收尾也只在这个任务里"""
+        workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        before, release = workflow.split("\n  Release:\n")
+        self.assertRegex(release, r"^    needs: \[Pin, Build\]\n    if: \$\{\{ !inputs\.dry_run && !github\.event\.repository\.fork \}\}\n")
+        self.assertNotIn("release.sh publish", before)
+        self.assertNotIn("git_tag.sh", workflow)
+        self.assertNotIn("continue-on-error", before)
+
     def test_new_commit_on_main_is_rejected(self):
         job, version = self.pin()
         self.push("feat: third")
@@ -156,23 +179,33 @@ class Release(unittest.TestCase):
         self.assertIn("已有标签", self.run_step(self.clone(), "pin", ok=False))
 
     def test_cleanup_keeps_recent_or_all(self):
-        script = (ROOT / "release.sh").read_text()
-        self.assertIn("\nkeep=2 ", script)
+        script = (self.dev / "release.sh").read_text()
         versions = ["v0.0.10", "v0.0.8", "v0.0.9"]
         for keep, left in (("", versions), ("0", versions), ("2", ["v0.0.10", "v0.0.9"])):
             for version in versions:
                 self.write(self.state / version, "false")
-            self.write(self.dev / "release.sh", script.replace("\nkeep=2 ", f"\nkeep={keep} "))
+            self.write(self.dev / "release.sh", configure(script, {"keep": keep}))
             self.run_step(self.dev, "cleanup")
             self.assertEqual(sorted(path.name for path in self.state.glob("v*")), left)
 
-    def test_empty_build_is_skipped(self):
+    def test_empty_steps_are_skipped(self):
+        script = (self.dev / "release.sh").read_text()
+        self.write(self.dev / "release.sh", configure(script, dict.fromkeys(("prebuild", "prebuild_files", "check", "build"), "")))
+        self.push("build: no steps")
+        before = self.refs()
+        self.run_step(self.clone(), "prebuild", stdin="exit 9")
+        self.assertEqual(self.refs(), before)
         job, version = self.pin()
-        script = re.sub(r"(?m)^build='[^']*'", "build=''", (job / "release.sh").read_text())
-        self.write(job / "release.sh", script)
-        self.write(job / "input", "exit 9")
-        with open(job / "input") as stdin:
-            subprocess.run(["bash", "./release.sh", "build"], cwd=job, stdin=stdin, check=True, env={**self.env, "VERSION": version})
+        self.run_step(self.clone(), "build", VERSION=version, stdin="exit 9")
+        self.run_step(job, "publish", VERSION=version)  # 没有 dist 目录
+        self.assertEqual((self.state / version).read_text().strip(), "false")
+
+    def test_own_config(self):
+        script = (ROOT / "release.sh").read_text()
+        for key in ("prebuild", "check", "build"):
+            command = re.search(rf"(?m)^{key}='([^']*)'", script)[1]
+            self.assertTrue(not command or (ROOT / command.split()[0]).is_file(), command)
+        self.assertRegex(self.run_step(ROOT, "next", script="./git_tag.sh"), r"^v\d+\.\d+\.\d+\n$")
 
     def test_local_command_only_triggers(self):
         for args, version in (([], ""), (["auto"], ""), (["v1.0.0"], "v1.0.0")):

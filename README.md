@@ -205,11 +205,20 @@ go run ./counter/main.go      # 单个示例，可在 IDE 里断点调试
 - **发版期间不要往 `main` 合并**。构建开始后有新提交，最后的推送会被拒绝。这时要重新执行 `./git_tag.sh`，只重跑失败的任务没有用。
 - **只演练**：在 Actions 页面勾选 `dry_run`，四个平台照常编译、测试和打包，不提交、不打标签、不发布，fork 上也能用。
 - 安装包里记录的提交是版本提交的前一个，两者只差版本号和 changelog。
-- 下次开发前用 `git pull --ff-only` 取回线上提交的静态库和版本号。
+- **最后一步，核对线上线下一致**：Release 公开后，在本机 `main` 依次执行。本机的 `origin` 是 fork 时，先同步 fork 再拉取。
+
+  ```shell
+  git pull --ff-only
+  git fetch https://github.com/0xdevelop/fltk2go.git --tags --force   # latest 会移动，不加 --force 拉不下来
+  git log -1 --format='%H %D'
+  git ls-remote https://github.com/0xdevelop/fltk2go.git refs/heads/main
+  ```
+
+  后两行应是同一个提交，并同时列出 `main`、`origin/main`、新版本标签和 `latest`。`config/config.go` 的版本号和 GitHub 上的 Latest 也应是这个版本。
 
 `release.sh` 负责串联，开头几行是本仓配置；`git_tag.sh` 只在全部通过后收尾；fltk2go 特有的编译、测试和打包在 [fltk.sh](.github/scripts/fltk.sh)。
 
-Mac 没排到机器时，`requeue.yml` 只重排没排到的任务：第 1、3、5、7 次用 GitHub 官方机器，第 2、4、6、8 次用自建机器，自建机器 15 分钟没接单就换回官方。执行失败或断线的不重排。自建机器需要 `self-hosted`、`macOS`、`ARM64` 标签，并装好 Xcode 命令行工具、CMake 和 create-dmg；它打出的 DMG 没有安装窗口的背景图和图标摆放。
+Mac 没排到机器时，`requeue.yml` 只重排没排到的任务：第 1、3、5、7 次用 GitHub 官方机器，第 2、4、6、8 次用自建机器，自建机器 2 分钟没接单就当它不可用，换回官方。执行失败或断线的不重排。自建机器需要 `self-hosted`、`macOS`、`ARM64` 标签，并装好 Xcode 命令行工具和 Homebrew，缺 CMake、create-dmg 时会自动安装；它打出的 DMG 没有安装窗口的背景图和图标摆放。
 
 修改发版脚本后执行 `python3 .github/scripts/test_release.py` 和 `python3 .github/scripts/test_requeue.py`。
 

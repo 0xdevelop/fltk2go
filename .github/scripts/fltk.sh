@@ -18,6 +18,7 @@ retry() {
 }
 
 dependencies() {
+    local tool
     case $RUNNER_OS in
         Linux)
             retry sudo apt-get update
@@ -29,7 +30,9 @@ dependencies() {
             export PATH="/c/msys64/mingw64/bin:$PATH"
             cygpath -w /c/msys64/mingw64/bin >> "$GITHUB_PATH" ;;
         macOS)
-            if [[ $1 == package ]] && ! command -v create-dmg >/dev/null; then retry brew install create-dmg; fi ;;
+            case $1 in sdk) tool=cmake ;; package) tool=create-dmg ;; *) return 0 ;; esac
+            command -v "$tool" >/dev/null || retry brew install "$tool" ||
+                { echo "缺少 ${tool}，自动安装没有成功，请在这台机器上装好后重跑" >&2; exit 1; } ;;
     esac
 }
 
