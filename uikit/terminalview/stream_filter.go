@@ -16,9 +16,8 @@ const (
 	maxWorkingDirectoryRunes      = 1024
 )
 
-// WorkingDirectory is the validated, decoded file URI carried by OSC 7.
-// Host remains separate from Path so applications can distinguish local and
-// remote terminal metadata before using the path for a new process or session.
+// WorkingDirectory is the directory reported by the shell. Check Host before using
+// Path, because the shell may run on another machine.
 type WorkingDirectory struct {
 	Host string
 	Path string
@@ -34,10 +33,8 @@ const (
 	terminalStreamOSCEscape
 )
 
-// terminalStreamFilter removes terminal metadata sequences that FLTK's native
-// Fl_Terminal does not implement and would otherwise render as visible garbage.
-// Display-oriented CSI sequences remain byte-for-byte intact. State survives
-// arbitrary PTY chunk boundaries.
+// terminalStreamFilter removes metadata sequences that Fl_Terminal would show as
+// text. Sequences may be split across chunks.
 type terminalStreamFilter struct {
 	state          terminalStreamState
 	csi            []byte

@@ -316,9 +316,8 @@ func (t *linuxTray) setIcon(iconPNG []byte) error {
 	return t.setStatusProperty("IconPixmap", pixmap, "NewIcon")
 }
 
-// setStatusProperty 更新只读属性并发送 StatusNotifier 信号。
-// 属性用 EmitFalse，避免 godbus 在写值时自己发 PropertiesChanged 并在失败时 panic。
-// 信号发送失败时恢复旧值并返回错误。
+// setStatusProperty 更新只读属性并发送信号，发送失败时恢复旧值并返回错误。
+// 属性必须用 EmitFalse，否则 godbus 发送失败时会 panic。
 func (t *linuxTray) setStatusProperty(name string, value any, signal string) error {
 	if t.properties == nil || t.connection == nil {
 		return ErrClosed
@@ -332,8 +331,7 @@ func (t *linuxTray) setStatusProperty(name string, value any, signal string) err
 	return nil
 }
 
-// linuxCloneStatusValue 复制属性旧值。godbus 对等长切片原地写入，
-// GetMust 返回的 []linuxIconFrame 与属性共享底层数组。
+// linuxCloneStatusValue 复制属性旧值。godbus 会原地修改切片，不复制就无法恢复。
 func linuxCloneStatusValue(value any) any {
 	frames, ok := value.([]linuxIconFrame)
 	if !ok {

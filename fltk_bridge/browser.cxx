@@ -9,29 +9,6 @@
 #include "event_handler.h"
 
 
-// Implemented:
-//  Create Browser
-//  add()
-//  bottomline()
-//  middleline()
-//  topline()
-//  clear()
-//  column_char()
-//  format_char()
-//  displayed()
-//  icon()
-//  hide()
-//  size()
-//  value()
-//  column_widths()
-//  data()
-
-// TODO:
-//  insert()
-//  lineposition()
-//  load()
-
-
 class GBrowser : public EventHandler<Fl_Browser> {
 public:
   GBrowser(int x, int y, int w, int h, const char *label)

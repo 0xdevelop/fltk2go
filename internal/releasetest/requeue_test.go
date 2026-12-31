@@ -60,7 +60,6 @@ func TestRequeueReportsUnreadableRun(t *testing.T) {
 	f.wantLog("")
 }
 
-// The local command does not watch or race the queue workflow.
 func TestReleaseLeavesRerunToWorkflow(t *testing.T) {
 	f := newFixture(t)
 	f.mustRelease([]string{"PLAN_101=queue"})

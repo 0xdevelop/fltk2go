@@ -66,9 +66,8 @@ func (m *layoutModel) setTrailingPixels(size int) {
 	m.policy = preserveTrailing
 }
 
-// setLeadingForCurrentPolicy applies a drag position without changing the
-// caller-selected resize policy. It stores the actual clamped geometry so a
-// later resize cannot jump toward an earlier unreachable request.
+// setLeadingForCurrentPolicy applies a drag position, clamped to the available
+// space, and keeps the resize policy.
 func (m *layoutModel) setLeadingForCurrentPolicy(position int) {
 	divider := min(m.dividerSize, m.extent)
 	available := max(0, m.extent-divider)

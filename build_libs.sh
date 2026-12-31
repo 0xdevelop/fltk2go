@@ -2,7 +2,7 @@
 
 set -e
 
-# 按库构建原生依赖。FLTK 仍由 build_fltk.sh 负责，这里只做分发，不重复实现它。
+# 按库构建原生依赖。
 #
 # Usage:
 #   ./build_libs.sh fltk

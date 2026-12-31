@@ -10,7 +10,7 @@ import (
 	"unsafe"
 )
 
-// Defined in SetBoxType() as the draw func in custom BoxTypes
+// setBoxTypeCb holds the draw functions passed to SetBoxType.
 var setBoxTypeCb = make([]func(x, y, w, h int, c Color), 57)
 
 func Run() int {
@@ -67,18 +67,18 @@ func GetFont(font Font) string {
 	return C.GoString(C.go_fltk_get_font(C.int(font)))
 }
 
-// GetFontName Returs human readable font name and a font attribute (BOLD, ITALIC or BOLD_ITALIC).
+// GetFontName returns the name of a font and its attributes: BOLD, ITALIC or
+// BOLD_ITALIC.
 func GetFontName(font Font) (string, Font) {
 	var attribute C.int
 	fontName := C.go_fltk_get_font_name(C.int(font), &attribute)
 	return C.GoString(fontName), Font(attribute)
 }
 
-// SetFont assigns font specified by the name to the font number
+// SetFont assigns the font called fontName to fontNumber.
 func SetFont(fontNumber Font, fontName string) {
 	fontNameStr := C.CString(fontName)
-	// fontNameStr is not freed as the fltk just depends on it living on
-	// throughout the lifetime of the app.
+	// FLTK keeps the pointer for the life of the process, so it must not be freed.
 
 	C.go_fltk_set_font(C.int(fontNumber), fontNameStr)
 }
@@ -229,21 +229,14 @@ func _go_timeoutHandler(id C.uintptr_t) {
 	globalTimeoutMap.invoke(uintptr(id))
 }
 
-// AddTimeout adds a one-shot timeout callback.  The function will be called by
-//
-//	Fl::wait() at t seconds after this function is called.
-//	If you need more accurate, repeated timeouts, use RepeatTimeout() to
-//	reschedule the subsequent timeouts.
+// AddTimeout calls fn once after t seconds. Use RepeatTimeout for accurate
+// repeated calls.
 func AddTimeout(t float64, fn func()) {
 	StartTimeout(t, fn)
 }
 
-// RepeatTimeout repeats a timeout callback from the expiration of the
-//
-//	previous timeout, allowing for more accurate timing.
-//	You may only call this method inside a timeout callback of the same timer
-//	or at least a closely related timer, otherwise the timing accuracy can't
-//	be improved and the behavior is undefined.
+// RepeatTimeout calls fn t seconds after the previous timeout expired. Call it only
+// from a timeout callback of the same timer; elsewhere the timing is undefined.
 func RepeatTimeout(t float64, fn func()) {
 	ContinueTimeout(t, fn)
 }
@@ -331,7 +324,8 @@ func SetScreenScale(screenNum int, scale float32) {
 	C.go_fltk_set_screen_scale(C.int(screenNum), C.float(scale))
 }
 
-// SetKeyboardScreenScaling controls the possibility to scale all windows by ctrl/+/-/0/ or cmd/+/-/0/
+// SetKeyboardScreenScaling sets whether Ctrl or Cmd with +, - or 0 scales all
+// windows.
 func SetKeyboardScreenScaling(value bool) {
 	if value {
 		C.go_fltk_set_keyboard_screen_scaling(1)
@@ -355,11 +349,6 @@ func TestShortcut(shortcut int) bool {
 	return C.go_fltk_test_shortcut(C.int(shortcut)) != 0
 }
 
-// Couldn't figure out how to export a func array...
-// For now, just gonna hide it at the bottom of the file and pretend it
-// doesn't exist
-// TODO: If it's possible, fix this
-//
 //export _go_drawBox0
 func _go_drawBox0(x, y, w, h C.int, c C.uint) {
 	setBoxTypeCb[0](int(x), int(y), int(w), int(h), Color(c))

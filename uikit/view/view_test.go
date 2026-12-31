@@ -60,8 +60,6 @@ func TestUIViewTooltipNilSafety(t *testing.T) {
 	(&UIView{}).SetTooltip("ignored")
 }
 
-// 先把 view 改绑到新 widget，再销毁旧 widget。
-// 旧 widget 的删除回调不得拆掉新绑定、父容器和事件回调。
 func TestUIViewRebindSurvivesDeletionOfPreviousWidget(t *testing.T) {
 	host := fltk_bridge.NewGroup(0, 0, 200, 100)
 	host.End()

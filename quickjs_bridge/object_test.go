@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// 建一个最小的"控件"类：JS 侧拿到句柄对象并调它的方法，Go 侧只见句柄号。
 func TestHandleObjectMethodsReachGo(t *testing.T) {
 	_, ctx := newTestContext(t)
 
@@ -51,7 +50,6 @@ func TestHandleObjectMethodsReachGo(t *testing.T) {
 	}
 }
 
-// 构造函数收一个 options 对象：这是 TS 侧声明控件的形态。
 func TestOptionsObjectIsReadableByKey(t *testing.T) {
 	_, ctx := newTestContext(t)
 
@@ -104,7 +102,6 @@ func TestOptionsObjectIsReadableByKey(t *testing.T) {
 	}
 }
 
-// 事件回调：TS 侧把函数写在 options 里，Go 侧在事件发生时触发它。
 func TestCallbackFromGoReachesJS(t *testing.T) {
 	_, ctx := newTestContext(t)
 
@@ -152,7 +149,6 @@ func TestCallbackFromGoReachesJS(t *testing.T) {
 	}
 }
 
-// 回调里 JS 抛异常必须回到 Go，不能被静默吞掉。
 func TestCallbackExceptionSurfacesToGo(t *testing.T) {
 	_, ctx := newTestContext(t)
 
@@ -181,7 +177,6 @@ func TestCallbackExceptionSurfacesToGo(t *testing.T) {
 	}
 }
 
-// Go 侧方法返回 error 必须变成 JS 异常，让脚本能 catch 到，而不是当作成功。
 func TestMethodErrorBecomesJSException(t *testing.T) {
 	_, ctx := newTestContext(t)
 
@@ -214,7 +209,6 @@ func TestMethodErrorBecomesJSException(t *testing.T) {
 	}
 }
 
-// 子控件数组：容器声明里 children 传的是句柄对象。
 func TestChildrenArrayYieldsHandles(t *testing.T) {
 	_, ctx := newTestContext(t)
 
@@ -261,7 +255,6 @@ func TestChildrenArrayYieldsHandles(t *testing.T) {
 	}
 }
 
-// 非句柄对象混进 children 时必须能识别出来，不能当成合法句柄用。
 func TestNonHandleInChildrenIsRejected(t *testing.T) {
 	_, ctx := newTestContext(t)
 
@@ -289,8 +282,7 @@ func TestNonHandleInChildrenIsRejected(t *testing.T) {
 	}
 }
 
-// 反复建句柄、传 options、注册回调后，JS 堆不应该持续增长。
-// 绑定层最容易在引用计数上出错，这条测试盯的就是那个。
+// 反复建句柄、传 options、注册回调后，JS 堆不应持续增长。
 func TestRepeatedDeclarationsDoNotLeak(t *testing.T) {
 	rt, ctx := newTestContext(t)
 

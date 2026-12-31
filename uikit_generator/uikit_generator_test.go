@@ -11,8 +11,6 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit_declaration"
 )
 
-// 端到端：bun 执行 TS 声明产出文档，生成器把文档翻译成 Go 源码。
-// 这条链路是构建期的全部内容，跑通即说明 TS 侧写法与生成代码是对齐的。
 func TestGenerateFromTypeScriptDeclaration(t *testing.T) {
 	if _, err := exec.LookPath("bun"); err != nil {
 		t.Skip("bun not installed")
@@ -56,7 +54,6 @@ export default window({ id: "counter", title: "Counter", width: 600, height: 400
 		t.Fatalf("Generate: %v", err)
 	}
 
-	// gofmt 会按列对齐，比较前把空白归一化。
 	got := normalizeSpace(string(generated))
 	for _, want := range []string{
 		"package counterview",
@@ -83,7 +80,6 @@ func normalizeSpace(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// 声明里的坐标是 float64，落到 FLTK 必须四舍五入，不能截断。
 func TestFrameRoundsInsteadOfTruncating(t *testing.T) {
 	document := documentWithLabelFrame(uikit_declaration.Frame{X: 20.6, Y: 19.4, Width: 100.5, Height: 40})
 
@@ -201,7 +197,6 @@ func TestUnsupportedKindIsRejected(t *testing.T) {
 	}
 }
 
-// 声明里出现生成器不认识的属性必须当场失败，不能悄悄忽略。
 func TestUnknownPropertyIsRejected(t *testing.T) {
 	document := documentWithLabelFrame(uikit_declaration.Frame{})
 	document.Window.Children[0].Props = json.RawMessage(`{"frame":{"x":0,"y":0,"width":1,"height":1},"text":"t","shadowRadius":4}`)

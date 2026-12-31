@@ -125,8 +125,7 @@ func (v *UIView) SetAutomationProperty(key, value string) *UIView {
 	return v
 }
 
-// ClearAutomationProperty removes dynamic semantic metadata that no longer
-// describes the native control. It remains chainable like the other helpers.
+// ClearAutomationProperty removes a property set by SetAutomationProperty.
 func (v *UIView) ClearAutomationProperty(key string) *UIView {
 	if v == nil || key == "" {
 		return v
@@ -299,9 +298,6 @@ func AutomationSnapshot() []AutomationNode {
 		}
 	}
 	visited := make(map[*UIView]bool, len(views))
-	// Serialize registered semantic roots first. Registered descendants remain
-	// discoverable through their parent's Children field, but are not repeated as
-	// additional top-level nodes.
 	for _, v := range views {
 		if v != nil && !v.hasRegisteredAutomationAncestor(registered, nil) {
 			if node, ok := v.automationSnapshot(visited); ok {
@@ -309,8 +305,7 @@ func AutomationSnapshot() []AutomationNode {
 			}
 		}
 	}
-	// A malformed parent cycle has no root. Preserve observability without
-	// recursion or duplicate IDs by emitting the first unvisited registered node.
+	// Nodes in a parent cycle have no root.
 	for _, v := range views {
 		if node, ok := v.automationSnapshot(visited); ok {
 			nodes = append(nodes, node)

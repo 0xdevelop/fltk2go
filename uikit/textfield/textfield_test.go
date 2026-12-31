@@ -47,7 +47,6 @@ func TestUITextField_Properties(t *testing.T) {
 		t.Fatal("Expected IsEnabled to be true")
 	}
 
-	// Test styles
 	tf.SetFontSize(14)
 	tf.SetFont(fltk_bridge.HELVETICA)
 	tf.SetTextColor(0xFF000000)
@@ -63,11 +62,10 @@ func TestUITextField_OnChange(t *testing.T) {
 		called = true
 	})
 
-	// Just verify setting the callback doesn't panic.
 	if tf.Raw() == nil {
 		t.Fatal("Raw should not be nil")
 	}
-	_ = called // Ignore unused variable
+	_ = called
 }
 
 func TestUISecretTextField_Creation(t *testing.T) {
@@ -106,7 +104,6 @@ func TestUISecretTextField_Properties(t *testing.T) {
 		t.Fatal("Expected IsEnabled to be true")
 	}
 
-	// Test styles
 	stf.SetFontSize(14)
 	stf.SetFont(fltk_bridge.HELVETICA)
 	stf.SetTextColor(0xFF000000)
@@ -122,9 +119,8 @@ func TestUISecretTextField_OnChange(t *testing.T) {
 		called = true
 	})
 
-	// Just verify setting the callback doesn't panic.
 	if stf.Raw() == nil {
 		t.Fatal("Raw should not be nil")
 	}
-	_ = called // Ignore unused variable
+	_ = called
 }

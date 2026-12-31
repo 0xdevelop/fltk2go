@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// 独立运行时分别绑定自己的线程，同时注册、调用和关闭宿主函数。
 func TestIndependentRuntimesRegisterAndCallConcurrently(t *testing.T) {
 	const workers = 4
 	start := make(chan struct{})
@@ -60,7 +59,6 @@ func exerciseHostFunctions() error {
 	return nil
 }
 
-// 宿主函数可以在回调过程中再次注册函数，查表锁不能跨过回调。
 func TestHostCallbackCanRegisterAnotherFunction(t *testing.T) {
 	_, ctx := newTestContext(t)
 	if err := ctx.DefineFunction("registerMore", 0, func(*Args) (*Value, error) {
@@ -145,7 +143,6 @@ func checkOperationsOnAnotherThread(t *testing.T, operations []safetyOperation) 
 	}
 }
 
-// callback 被保留后，只能由创建它的线程触发；失败不能进入原生引擎。
 func TestValueOperationsRejectAnotherThread(t *testing.T) {
 	_, ctx := newTestContext(t)
 	var stored *Value
@@ -184,7 +181,6 @@ func TestReleasedValueOperationsAreRejected(t *testing.T) {
 	checkOperationsPanic(t, valueOperations(value), "released value")
 }
 
-// 实参在回调内拒绝跨线程读取，回调返回后拒绝使用已失效的 C 参数区。
 func TestArgumentsRejectAnotherThreadAndExpireAfterCallback(t *testing.T) {
 	_, ctx := newTestContext(t)
 	var functionArgs, methodArgs *Args
@@ -252,7 +248,6 @@ func TestNewHandleRejectsNonpositiveIDs(t *testing.T) {
 	}
 }
 
-// 其他运行时的值不能转移进当前引擎，失败时其所有权仍留给原调用方。
 func TestCallFunctionRejectsForeignValues(t *testing.T) {
 	_, ctx := newTestContext(t)
 	otherRuntime, err := NewJSRuntime()
@@ -290,7 +285,6 @@ func TestCallFunctionRejectsForeignValues(t *testing.T) {
 	}
 }
 
-// 非法返回值应成为 JS 异常，不能让检查或错误清理的 panic 穿过 C 栈。
 func TestCallFunctionRejectsReleasedValues(t *testing.T) {
 	_, ctx := newTestContext(t)
 	class, err := ctx.DefineClass("ReturnedWidget")

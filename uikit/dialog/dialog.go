@@ -7,7 +7,7 @@ func Message(title, message string) {
 	fltk_bridge.MessageBox(title, message)
 }
 
-// Alert is an alias for Message for UIKit-style call sites.
+// Alert is the same as Message.
 func Alert(title, message string) {
 	Message(title, message)
 }
@@ -22,9 +22,7 @@ func Choice(message string, options ...string) int {
 	return fltk_bridge.ChoiceDialog(message, options...)
 }
 
-// TitledChoice presents a modal choice dialog with an explicit native window
-// title. Use it when the title carries important security or destructive-action
-// context that must remain visible to the window manager and accessibility UI.
+// TitledChoice is Choice with a window title.
 func TitledChoice(title, message string, options ...string) int {
 	if len(options) == 0 || len(options) > 3 {
 		return -1

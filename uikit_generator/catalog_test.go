@@ -63,7 +63,6 @@ func generateNodes(nodes ...uikit_declaration.Node) ([]byte, error) {
 	})
 }
 
-// 目录里的每个控件，带上全部属性和事件，生成的代码都必须能编译。
 func TestEveryCatalogControlCompiles(t *testing.T) {
 	var nodes []uikit_declaration.Node
 	for _, control := range uikit_catalog.Controls {
@@ -155,7 +154,6 @@ func TestDeclarationLibraryIsUpToDate(t *testing.T) {
 	}
 }
 
-// 通过命令行从 TS 一直走到能编译的 Go 源码。
 func TestCommandGeneratesFromTypeScript(t *testing.T) {
 	if _, err := exec.LookPath("bun"); err != nil {
 		t.Skip("bun not installed")

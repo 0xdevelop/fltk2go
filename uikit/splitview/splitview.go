@@ -138,8 +138,6 @@ func New(x, y, width, height int, orientation Orientation) *SplitView {
 	grp.Add(leading)
 	grp.Add(trailing)
 	grp.Add(dividerBox)
-	// SplitView owns layout deterministically; disable FLTK's proportional
-	// child scaling so each pane/content receives exactly one final resize.
 	grp.Resizable(nil)
 	leading.Resizable(nil)
 	trailing.Resizable(nil)

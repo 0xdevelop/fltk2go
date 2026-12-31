@@ -9,7 +9,6 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
-// mockViewable 实现一个简单的 Viewable
 type mockViewable struct {
 	v view.UIView
 }
@@ -41,7 +40,6 @@ func TestUIScrollView_Creation(t *testing.T) {
 func TestUIScrollView_ScrollType(t *testing.T) {
 	sv := scrollview.NewUIScrollView(nil)
 	sv.SetScrollType(scrollview.ScrollVerticalAlways)
-	// It's hard to verify inner state without getters in fltk_bridge, but we can verify it doesn't crash
 }
 
 func TestUIScrollView_AddRemoveSubview(t *testing.T) {
@@ -50,7 +48,6 @@ func TestUIScrollView_AddRemoveSubview(t *testing.T) {
 
 	sv.AddSubview(child)
 
-	// fltk_bridge.Scroll 继承了 Group，ChildCount 应该为 1 (如果有自带滚动条可能是大于1，但至少大于0)
 	count := sv.Raw().ChildCount()
 	if count <= 0 {
 		t.Fatalf("Expected ChildCount > 0 after AddSubview, got %d", count)

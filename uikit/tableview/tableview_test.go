@@ -514,7 +514,6 @@ func TestTableViewNilSafety(t *testing.T) {
 		t.Fatal("nil TableView selected row should be -1")
 	}
 	if !tv.onEvent(TableInteraction{Row: 0}) {
-		// expected false; keep branch explicit to ensure no panic above
 		return
 	}
 	t.Fatal("nil TableView onEvent returned true")

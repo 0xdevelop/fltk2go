@@ -52,10 +52,7 @@ func (dd *UIDropdown) SetOptions(options []string) {
 	dd.options = append(dd.options[:0], options...)
 	for index, opt := range dd.options {
 		index, opt := index, opt
-		// Fl_Choice dispatches the selected menu item's callback instead of
-		// the parent widget callback when items have callbacks. Wire each item
-		// to the dropdown-level handler so real native popup selections notify
-		// consumers consistently.
+		// FLTK calls the callback of the chosen item, not of the dropdown.
 		dd.raw.Add(fltk_bridge.EscapeMenuLabel(opt), func() { dd.selectOption(index) })
 	}
 	if len(options) > 0 {

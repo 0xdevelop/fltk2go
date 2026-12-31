@@ -13,7 +13,7 @@ type TableInteraction struct {
 	Button  fltk_bridge.MouseButton
 }
 
-// BridgeTable is the minimal interface TableView needs from the underlying FLTK table.
+// BridgeTable is what TableView needs from the FLTK table.
 type BridgeTable interface {
 	SetRows(rows int)
 	// SetRowHeights asks height for every current row.

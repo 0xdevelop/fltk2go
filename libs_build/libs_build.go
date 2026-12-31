@@ -1,9 +1,7 @@
 //go:build ignore
 
-// libs_build 构建 FLTK 之外的原生依赖库，产物写入 libs/<库名>/。
-//
-// FLTK 仍由既有的 fltk_build 构建，本工具不重复实现它；build_libs.sh 负责按库分发调用。
-// 因为 fltk_build 的文件带 //go:build ignore，无法被 import，这里的进程辅助函数是本工具自有的。
+// libs_build 构建 FLTK 之外的原生依赖库，产物写入 libs/<库名>/，由 build_libs.sh 调用。
+// FLTK 由 fltk_build 构建。
 package main
 
 import (
@@ -62,7 +60,7 @@ func newLibBuildTarget(library, goarch, outArch string) *libBuildTarget {
 	return t
 }
 
-// windowsMinGWEnv 让 cmake 走 MSYS2 的 MinGW 工具链，与 cgo 在 Windows 上使用的编译器一致。
+// windowsMinGWEnv 返回使用 MSYS2 MinGW 工具链的环境变量。
 func windowsMinGWEnv() []string {
 	msys := os.Getenv("MSYS2_ROOT")
 	if msys == "" {
@@ -176,7 +174,7 @@ func cmakeGenerator(goos string) string {
 	return "Unix Makefiles"
 }
 
-// cmakeBuildAndInstall 执行 configure、build、install 三步，install 落到 t.stageRoot。
+// cmakeBuildAndInstall 构建并安装到 t.stageRoot。
 func cmakeBuildAndInstall(t *libBuildTarget, extraArgs []string) {
 	if err := os.RemoveAll(t.cmakeDir); err != nil {
 		failf("Error clearing cmake dir %s, %v", t.cmakeDir, err)
@@ -211,7 +209,7 @@ func cmakeBuildAndInstall(t *libBuildTarget, extraArgs []string) {
 	runCmd(t, "", "cmake", "--install", t.cmakeDir)
 }
 
-// darwinArchArgs 与 fltk_build 使用同一组 macOS 目标参数，保证两边产物可以链接进同一个二进制。
+// darwinArchArgs 返回 macOS 目标参数，必须与 fltk_build 一致，否则产物不能链接进同一个二进制。
 func darwinArchArgs(t *libBuildTarget) []string {
 	if t.goos != "darwin" {
 		return nil
@@ -288,7 +286,7 @@ func copyFile(src, dst string) {
 	}
 }
 
-// copyDirFiles 只复制头文件，不递归子目录；上游安装超出一层时应显式扩展本函数。
+// copyDirFiles 复制 srcDir 下的头文件，不递归子目录。
 func copyDirFiles(srcDir, dstDir string) {
 	entries, err := os.ReadDir(srcDir)
 	if err != nil {
@@ -389,7 +387,7 @@ func inferToolchain(goos string) string {
 	}
 }
 
-// writeGeneratedGoFile 写构建工具生成的 Go 文件，内容按行给出，便于逐库生成 cgo 指令。
+// writeGeneratedGoFile 把 lines 逐行写成 Go 文件。
 func writeGeneratedGoFile(path string, lines []string) {
 	mustMkdirAll(filepath.Dir(path))
 

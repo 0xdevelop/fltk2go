@@ -119,7 +119,6 @@ func (l *launcher) buildHeader() {
 		SetVariant(button.Secondary)
 	l.mode.View().SetAutomationID("examples.launcher.theme")
 	l.mode.OnTouchUpInside(l.toggleTheme)
-	// The Theme example can switch as well, so the title follows the theme.
 	theme.OnChange(func(now theme.Theme) {
 		if now.Dark {
 			l.mode.SetTitle("Light theme")

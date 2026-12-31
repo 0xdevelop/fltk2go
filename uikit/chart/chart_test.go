@@ -60,8 +60,7 @@ func testIndexAt(t *testing.T) {
 	if got := c.Raw().IndexAt(10, 10); got != -1 {
 		t.Errorf("outside = %d", got)
 	}
-	// Four equal quarters, clockwise from the top. The ring is centered at
-	// (200, 150) with a radius of 92.
+	// The ring is centered at (200, 150) with a radius of 92.
 	c.SetKind(Donut)
 	for want, p := range [][2]int{{250, 100}, {250, 200}, {150, 200}, {150, 100}} {
 		if got := c.Raw().IndexAt(p[0], p[1]); got != want {
@@ -81,7 +80,7 @@ func testTable(t *testing.T) {
 	values := []float64{1.5, math.NaN()}
 	c.SetCategories([]string{"Mon", "Tue"})
 	c.SetSeries(Series{Name: "A", Values: values}, Series{Name: "B", Values: []float64{2}})
-	values[0] = 99 // The chart keeps its own copy.
+	values[0] = 99
 	if got, want := c.Table(), "\tA\tB\nMon\t1.5\t2\nTue\t\t"; got != want {
 		t.Fatalf("table = %q, want %q", got, want)
 	}

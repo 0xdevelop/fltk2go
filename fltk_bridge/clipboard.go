@@ -5,8 +5,8 @@ package fltk_bridge
 */
 import "C"
 
-// clipboardTimeout limits the wait for another application on X11 and
-// Wayland. FLTK reports nothing when the owner of the clipboard is silent.
+// clipboardTimeout limits, in seconds, the wait for the application that owns the
+// clipboard on X11 and Wayland.
 const clipboardTimeout = 1.0
 
 var (
@@ -26,7 +26,7 @@ func ReadClipboard(fn func(text string)) {
 	}
 	clipboardReaders = append(clipboardReaders, fn)
 	if len(clipboardReaders) > 1 {
-		return // a request is already on its way
+		return
 	}
 	clipboardTimer = StartTimeout(clipboardTimeout, func() { finishClipboardRead("") })
 	C.go_fltk_clipboard_request_text()

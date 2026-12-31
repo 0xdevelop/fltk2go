@@ -9,8 +9,6 @@ import (
 	"time"
 )
 
-// 跨界调用开销决定哪些路径允许经过 JS：
-// 用户操作级调用可以，逐帧或逐单元格的调用不行。
 func BenchmarkHostNumberCallFromJS(b *testing.B) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -43,7 +41,7 @@ func BenchmarkHostNumberCallFromJS(b *testing.B) {
 	}
 }
 
-// 同一循环不跨界的基线，两者相减就是跨界本身的成本。
+// 不跨界的基线，与 BenchmarkHostNumberCallFromJS 相减得到跨界成本。
 func BenchmarkPureJSLoopBaseline(b *testing.B) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -66,7 +64,6 @@ func BenchmarkPureJSLoopBaseline(b *testing.B) {
 	b.StopTimer()
 }
 
-// GC 是整轮同步执行的，停顿长度决定它能不能放在帧间隙里跑。
 func TestGCPauseAtObjectCounts(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipped in short mode")

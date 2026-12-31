@@ -1,7 +1,6 @@
-// 构建期驱动：执行一个界面声明模块，把它的默认导出打印成声明文档 JSON。
+// 执行一个界面声明模块，把它的默认导出打印成声明文档 JSON。由 Go 生成器调用。
 //
 // 用法：bun run emit_declaration.ts <界面声明文件>
-// 由 Go 生成器调用，不在运行期出现。
 
 import { resolve } from "node:path";
 

@@ -7,9 +7,7 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
-// UIGroup is a lightweight UIKit-style container backed by Fl_Group.
-// It gives applications an explicit panel/container object that can host
-// child views via AddSubview while still allowing absolute FLTK layouts.
+// UIGroup is a container for child views, which keep their own frames.
 type UIGroup struct {
 	v   view.UIView
 	raw *fltk_bridge.Group

@@ -43,18 +43,17 @@ func (m *menu) releaseItemCallbacks() {
 
 var menuLabelEscaper = strings.NewReplacer(`\`, `\\`, "/", `\/`, "&", "&&")
 
-// EscapeMenuLabel makes FLTK show label as it is. Without it, "/" starts a
-// submenu and "&" marks a shortcut letter.
+// EscapeMenuLabel makes FLTK show label as it is. Without it, "/" starts a submenu,
+// "&" marks a shortcut letter and a leading "_" draws a divider.
 func EscapeMenuLabel(label string) string {
 	escaped := menuLabelEscaper.Replace(label)
-	if strings.HasPrefix(escaped, "_") { // a leading underscore draws a divider
+	if strings.HasPrefix(escaped, "_") {
 		escaped = `\` + escaped
 	}
 	return escaped
 }
 
-// Add adds a new menu item with the given label that when chosen will execute
-// the given callback. Returns the new item's index.
+// Add adds a menu item that calls callback when chosen, and returns its index.
 func (m *menu) Add(label string, callback func()) int {
 	callbackId := globalCallbackMap.register(callback)
 	m.itemCallbacks = append(m.itemCallbacks, callbackId)
@@ -63,10 +62,9 @@ func (m *menu) Add(label string, callback func()) int {
 	return int(C.go_fltk_Menu_add((*C.Fl_Menu_)(m.ptr()), labelStr, 0, C.int(callbackId), 0))
 }
 
-// Add adds a new menu item with the given label and shortcut that when
-// chosen (or when the shortcut is pressed) will execute the given callback.
-// Set flags to fltk_go.MENU_DIVIDER to create a separator after this menu
-// item. Returns the new item's index.
+// AddEx adds a menu item with a shortcut and returns its index. callback runs when
+// the item is chosen or the shortcut is pressed. Pass MENU_DIVIDER in flags to draw
+// a separator after the item.
 func (m *menu) AddEx(label string, shortcut int, callback func(), flags int) int {
 	callbackId := globalCallbackMap.register(callback)
 	m.itemCallbacks = append(m.itemCallbacks, callbackId)
@@ -97,7 +95,7 @@ func (m *menu) InsertEx(index int, label string, shortcut int, callback func(), 
 	return int(C.go_fltk_Menu_insert((*C.Fl_Menu_)(m.ptr()), C.int(index), labelStr, C.int(shortcut), C.int(callbackId), C.int(flags)))
 }
 
-// Removes removes the menu item at the given index position.
+// Remove removes the menu item at index.
 func (m *menu) Remove(index int) {
 	C.go_fltk_Menu_remove((*C.Fl_Menu_)(m.ptr()), C.int(index))
 }
@@ -132,7 +130,7 @@ func (m *menu) SelectedText() string {
 	return C.GoString(C.go_fltk_Menu_selected_text((*C.Fl_Menu_)(m.ptr())))
 }
 
-// Text returns the title of the last item at index.
+// Text returns the title of the item at index.
 func (m *menu) Text(index int) string {
 	return C.GoString(C.go_fltk_Menu_text((*C.Fl_Menu_)(m.ptr()), C.int(index)))
 }

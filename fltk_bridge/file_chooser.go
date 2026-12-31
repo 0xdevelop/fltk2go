@@ -215,7 +215,7 @@ func (c *NativeFileChooser) Options() int {
 type NativeFileChooserType int
 
 var (
-	// NativeFileChooser options
+	// Options for NativeFileChooser.SetOptions.
 	NativeFileChooser_NO_OPTIONS     = int(C.go_FL_NativeFileChooser_NO_OPTIONS)
 	NativeFileChooser_SAVEAS_CONFIRM = int(C.go_FL_NativeFileChooser_SAVEAS_CONFIRM)
 	NativeFileChooser_NEW_FOLDER     = int(C.go_FL_NativeFileChooser_NEW_FOLDER)

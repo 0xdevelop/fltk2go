@@ -89,12 +89,12 @@ func (t *Tree) SetSelectMode(selectMode TreeSelect) {
 type TreeReason int
 
 const (
-	TreeReasonNone       TreeReason = 0 // FL_TREE_REASON_NONE
-	TreeReasonSelected   TreeReason = 1 // FL_TREE_REASON_SELECTED
-	TreeReasonDeselected TreeReason = 2 // FL_TREE_REASON_DESELECTED
-	TreeReasonOpened     TreeReason = 3 // FL_TREE_REASON_OPENED
-	TreeReasonClosed     TreeReason = 4 // FL_TREE_REASON_CLOSED
-	TreeReasonDragged    TreeReason = 5 // FL_TREE_REASON_DRAGGED
+	TreeReasonNone       TreeReason = 0
+	TreeReasonSelected   TreeReason = 1
+	TreeReasonDeselected TreeReason = 2
+	TreeReasonOpened     TreeReason = 3
+	TreeReasonClosed     TreeReason = 4
+	TreeReasonDragged    TreeReason = 5
 )
 
 func (t *Tree) CallbackItem() TreeItem {

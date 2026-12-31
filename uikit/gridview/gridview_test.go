@@ -43,7 +43,6 @@ func testCells(t *testing.T) {
 	g.SetColumnWeight(0, 0)
 	want(0, 0, 0, 20, 45)
 
-	// The next arranged view starts a new row.
 	g.AddArrangedSubview(add())
 	if x, y := cells[3].Raw().X(), cells[3].Raw().Y(); x != 0 || y <= cells[2].Raw().Y() {
 		t.Errorf("the next view is at %d,%d", x, y)

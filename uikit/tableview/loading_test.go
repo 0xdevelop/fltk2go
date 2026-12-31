@@ -74,7 +74,6 @@ func testRowHeights(t *testing.T) {
 	tv.SetDelegate(heightDelegate(func(row int) int { return row * 40 }))
 	wantHeights(t, bt, 32, 40, 80)
 
-	// Heights must survive an empty table, where FLTK forgets them.
 	tv.SetDelegate(nil)
 	*source = 0
 	tv.ReloadData()

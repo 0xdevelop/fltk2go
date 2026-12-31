@@ -22,14 +22,13 @@ var guiResults = map[string]error{}
 
 func init() { runtime.LockOSThread() }
 
-// GUI 检查必须在主线程执行，因此在 TestMain 里完成，测试只读取结果。
+// GUI 检查必须在主线程执行，测试只读取结果。
 func TestMain(m *testing.M) {
 	win := fltk_bridge.NewWindow(paneX+paneW, paneY+paneH, "preview test")
 	pane := newPreviewPane(paneX, paneY, paneW, paneH)
 	pane.view.SetAutomationID("examples.preview")
 	win.End()
 
-	// 连续两轮，覆盖切走后再切回来的情况。
 	for round := 0; round < 2; round++ {
 		for _, e := range examples {
 			pane.show(e.buildFunc)
@@ -80,7 +79,6 @@ func checkPreview(pane *previewPane) error {
 func checkNode(node view.AutomationNode) error {
 	var errs []error
 	b := node.Bounds
-	// 右键菜单等占位控件没有尺寸，不参与显示。
 	if node.Visible && b.Width > 0 && b.Height > 0 && (b.X < paneX || b.Y < paneY) {
 		errs = append(errs, fmt.Errorf("%s %q at (%d,%d) is outside the preview", node.Role, node.ID+node.Label, b.X, b.Y))
 	}
@@ -118,7 +116,6 @@ func clickAndExpect(button, status, want string) error {
 	if !ok {
 		return fmt.Errorf("%s is not registered", status)
 	}
-	// UILabel.SetText 把文字同步到自动化名称。
 	if got := v.AutomationName(); got != want {
 		return fmt.Errorf("%s = %q, want %q", status, got, want)
 	}
@@ -155,7 +152,6 @@ func TestSwitchingExamplesReleasesPreviousPreview(t *testing.T) {
 	}
 }
 
-// 每个示例目录都要能从聚合入口进入。
 func TestEveryExampleDirectoryIsRegistered(t *testing.T) {
 	registered := map[string]bool{}
 	for _, e := range examples {

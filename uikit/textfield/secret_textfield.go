@@ -6,7 +6,7 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
-// UISecretTextField 密码输入框组件 (UIKit 风格封装)
+// UISecretTextField 是隐藏输入内容的文本框。
 type UISecretTextField struct {
 	raw *fltk_bridge.SecretInput
 	v   view.UIView
@@ -17,7 +17,6 @@ func NewUISecretTextField(x, y, width, height int, placeholder string) *UISecret
 	input := fltk_bridge.NewSecretInput(x, y, width, height)
 	input.SetPlaceholder(placeholder)
 
-	// 默认样式调整，使其更贴近 iOS 风格
 	input.SetBox(defaultBox())
 	input.SetColor(fltk_bridge.Color(theme.Or(theme.Field, 0xFFFFFF00)))
 
@@ -25,7 +24,6 @@ func NewUISecretTextField(x, y, width, height int, placeholder string) *UISecret
 		raw: input,
 	}
 
-	// 绑定到底层视图
 	tf.v.BindRaw(input)
 	tf.v.SetAutomationName(placeholder)
 
@@ -127,14 +125,14 @@ func (tf *UISecretTextField) OnChange(callback func()) {
 	}
 }
 
-// SetCornerRadius 模拟 iOS 设置圆角 (通过 FLTK 盒模型模拟)
+// SetCornerRadius 使用圆角边框。
 func (tf *UISecretTextField) SetCornerRadius() {
 	if tf.raw != nil {
 		tf.raw.SetBox(defaultBox())
 	}
 }
 
-// SetBorderStyle 模拟 iOS 设置边框样式
+// SetBorderStyle 设置边框样式。
 func (tf *UISecretTextField) SetBorderStyle(box fltk_bridge.BoxType) {
 	if tf.raw != nil {
 		tf.raw.SetBox(box)

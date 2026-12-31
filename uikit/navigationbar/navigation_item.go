@@ -17,8 +17,7 @@ type UIBarButtonItem struct {
 func NewUIBarButtonItem(title string, handler func()) *UIBarButtonItem {
 	btn := button.NewUIButton(nil, title)
 	btn.Raw().SetBox(fltk_bridge.FLAT_BOX)
-	// Use a transparent or matching background color if needed
-	btn.SetBackgroundColor(theme.Or(theme.Surface, colors.Background.Rgb)) // Match the default nav bar background color
+	btn.SetBackgroundColor(theme.Or(theme.Surface, colors.Background.Rgb))
 	if _, themed := theme.Current(); themed {
 		btn.SetVariant(button.Plain)
 	}

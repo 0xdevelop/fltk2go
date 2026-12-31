@@ -10,9 +10,7 @@ import (
 	"github.com/0xdevelop/fltk2go/config"
 )
 
-// QuickJS-ng 是 JS 解释器，由 quickjs_bridge 以 cgo 方式使用。
-// 这里只构建静态库本体：不带它自己的 libc 模块（文件 IO、Worker 由宿主决定是否提供），
-// 不带 CLI 与示例。
+// 只构建静态库，不带 libc 模块、CLI 和示例。
 const (
 	quickJSNGLibrary    = "quickjs-ng"
 	quickJSNGArchive    = "libqjs.a"
@@ -67,7 +65,6 @@ func buildQuickJSNG() {
 }
 
 // writeQuickJSNGCgoFlags 生成 quickjs_bridge 的平台 cgo 指令文件。
-// 与 fltk_bridge 的 cgo_*.go 同样由构建工具生成，不手写。
 func writeQuickJSNGCgoFlags(t *libBuildTarget) {
 	archivePath := fmt.Sprintf("${SRCDIR}/../libs/%s/%s/%s/%s",
 		quickJSNGLibrary, t.goos, t.outArch, quickJSNGArchive)

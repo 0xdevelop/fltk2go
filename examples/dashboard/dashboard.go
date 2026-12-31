@@ -19,7 +19,7 @@ type period struct {
 	upload, download []float64
 }
 
-// The numbers are made up. NaN marks an hour without a measurement.
+// NaN marks an hour without a measurement.
 var periods = []period{
 	{"Day", []string{"00:00", "04:00", "08:00", "12:00", "16:00", "20:00"},
 		[]float64{3, 2, 14, 22, 19, 11}, []float64{12, 6, 38, 61, math.NaN(), 47}},

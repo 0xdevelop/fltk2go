@@ -5,7 +5,7 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/theme"
 )
 
-// bridgeTableImpl 实现了 BridgeTable 接口，使用 fltk_bridge.TableRow 作为底层实现
+// bridgeTableImpl 用 fltk_bridge.TableRow 实现 BridgeTable。
 type bridgeTableImpl struct {
 	table           *fltk_bridge.TableRow
 	drawCellHandler func(ctx fltk_bridge.TableContext, row, col int, x, y, w, h int)
@@ -18,32 +18,27 @@ type bridgeTableImpl struct {
 // Later rows take the height of the row before them.
 const nativeRowHeight = 25
 
-// newBridgeTableImpl 创建一个新的 bridgeTableImpl 实例
+// newBridgeTableImpl 创建带列头的单列表格。
 func newBridgeTableImpl(x, y, w, h int) *bridgeTableImpl {
-	// 创建 FLTK TableRow 实例
 	table := fltk_bridge.NewTableRow(x, y, w, h)
 
-	// 设置初始属性
-	table.SetColumnCount(1)                                              // 默认1列，可根据需要调整
-	table.SetColumnWidthAll(w)                                           // 单列默认占满可用宽度，避免示例行挤在左侧
-	table.EnableColumnHeaders()                                          // 启用列头
-	table.SetColumnHeaderHeight(30)                                      // 列头高度
-	table.SetColor(fltk_bridge.Color(theme.Or(theme.Field, 0xFFFFFF00))) // 白色背景
+	table.SetColumnCount(1)
+	table.SetColumnWidthAll(w)
+	table.EnableColumnHeaders()
+	table.SetColumnHeaderHeight(30)
+	table.SetColor(fltk_bridge.Color(theme.Or(theme.Field, 0xFFFFFF00)))
 
-	// 创建 bridgeTableImpl 实例
 	bt := &bridgeTableImpl{
 		table:         table,
 		uniformHeight: nativeRowHeight,
 	}
 
-	// 设置 FLTK TableRow 的绘制回调
 	table.SetDrawCellCallback(func(context fltk_bridge.TableContext, row, col, x, y, w, h int) {
 		if bt.drawCellHandler != nil {
 			bt.drawCellHandler(context, row, col, x, y, w, h)
 		}
 	})
 
-	// 设置 FLTK TableRow 的事件回调
 	table.SetCallback(func() {
 		if bt.eventHandler != nil {
 			bt.eventHandler(TableInteraction{
@@ -68,8 +63,7 @@ func (bt *bridgeTableImpl) SetRows(rows int) {
 	}
 }
 
-// SetRowHeights 设置每一行的高度。FLTK 每改一行就重新计算整张表，行高一致时
-// 只改首行，其余行在重新增加行数时沿用，避免大表变慢。
+// SetRowHeights 设置每一行的高度。行高一致时只改首行，避免大表变慢。
 func (bt *bridgeTableImpl) SetRowHeights(height func(row int) int) {
 	rows := bt.table.RowCount()
 	if rows == 0 {
@@ -161,8 +155,7 @@ func (bt *bridgeTableImpl) Widget() fltk_bridge.Widget {
 	return bt.table
 }
 
-// ScrollToRow scrolls a zero-based data row to the top of the viewport. FLTK's
-// column header is a separate context and does not offset its row coordinates.
+// ScrollToRow scrolls a zero-based data row to the top of the viewport.
 func (bt *bridgeTableImpl) ScrollToRow(row int) {
 	bt.table.SetTopRow(nativeTopRowForDataRow(row))
 }
@@ -175,23 +168,16 @@ func (bt *bridgeTableImpl) TakeFocus() bool {
 	return bt != nil && bt.table != nil && bt.table.TakeFocus() != 0
 }
 
-// InsertRow 插入一行
+// InsertRow 增加一行，row 超出范围时不生效。
 func (bt *bridgeTableImpl) InsertRow(row int) {
-	// 插入一行的逻辑
-	// 注意：TableRow 没有直接的插入行方法，需要重新设置行数
-	// 实际应用中可能需要更复杂的逻辑来保存和恢复数据
-	// 列头不计入 RowCount
 	currentRows := bt.table.RowCount()
 	if row >= 0 && row <= currentRows {
 		bt.SetRows(currentRows + 1)
 	}
 }
 
-// DeleteRow 删除一行
+// DeleteRow 减少一行，row 超出范围时不生效。
 func (bt *bridgeTableImpl) DeleteRow(row int) {
-	// 删除一行的逻辑
-	// 注意：TableRow 没有直接的删除行方法，需要重新设置行数
-	// 实际应用中可能需要更复杂的逻辑来保存和恢复数据
 	currentRows := bt.table.RowCount()
 	if row >= 0 && row < currentRows {
 		bt.SetRows(currentRows - 1)
@@ -204,8 +190,6 @@ func (bt *bridgeTableImpl) SelectRow(row int) {
 }
 
 // GetSelectedRow returns the selected zero-based data row, or -1 when empty.
-// Column headers are a separate drawing context and do not offset FLTK row
-// selection geometry.
 func (bt *bridgeTableImpl) GetSelectedRow() int {
 	top, _, _, _ := bt.table.Selection()
 	return normalizeSelectedRow(top)

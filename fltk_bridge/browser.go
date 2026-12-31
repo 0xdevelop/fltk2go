@@ -119,7 +119,6 @@ func (b *Browser) Remove(line int) error {
 	id := uintptr(C.go_fltk_Browser_data((*C.Fl_Browser)(b.ptr()), C.int(line)))
 	b.dataMap.unregister(id)
 
-	// The lines below move up, and their icons with them.
 	icons := make(map[int]Image, len(b.icons))
 	for at, icon := range b.icons {
 		if at < line {
@@ -202,8 +201,7 @@ func (b *Browser) SetColumnWidths(widths ...int) {
 	C.go_fltk_Browser_set_column_widths((*C.Fl_Browser)(b.ptr()), (*C.int)(&cArr[0]))
 }
 
-// Store column widths in Go instead of calling from C++ as it's complex and expensive
-// to convert between them
+// ColumnWidths returns the widths set by SetColumnWidths.
 func (b *Browser) ColumnWidths() []int {
 	return b.columnWidths
 }

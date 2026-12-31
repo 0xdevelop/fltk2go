@@ -138,8 +138,7 @@ func (t *UITextView) SetTextColor(rgb uint) {
 	}
 }
 
-// SetCursorColor styles the native insertion caret independently from text so
-// editable views remain visible on custom light and dark surfaces.
+// SetCursorColor sets the color of the insertion caret.
 func (t *UITextView) SetCursorColor(rgb uint) {
 	if t != nil && t.raw != nil {
 		t.raw.SetCursorColor(fltk_bridge.Color(rgb))
@@ -147,7 +146,7 @@ func (t *UITextView) SetCursorColor(rgb uint) {
 	}
 }
 
-// SetSelectionColor styles the native selection highlight.
+// SetSelectionColor sets the color of selected text's background.
 func (t *UITextView) SetSelectionColor(rgb uint) {
 	if t != nil && t.raw != nil {
 		t.raw.SetSelectionColor(fltk_bridge.Color(rgb))
@@ -155,11 +154,8 @@ func (t *UITextView) SetSelectionColor(rgb uint) {
 	}
 }
 
-// SetFallbackFont styles matching Unicode runes with a second FLTK font while
-// preserving the primary font for all other text. It is intended for native
-// font stacks where one platform font cannot cover every required script (for
-// example, a CJK font plus an emoji font). Configure the primary font, size and
-// color before calling this method.
+// SetFallbackFont draws the characters accepted by match in a second font, for
+// example emoji. Set the main font, size and color first.
 func (t *UITextView) SetFallbackFont(font fltk_bridge.Font, match func(rune) bool) {
 	if t == nil || t.raw == nil || t.buffer == nil || match == nil {
 		return

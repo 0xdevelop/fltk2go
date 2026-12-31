@@ -9,7 +9,7 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
-// LoginView 复合组件
+// LoginView 是带账户、密码和登录按钮的表单。
 type LoginView struct {
 	v   view.UIView
 	raw *fltk_bridge.Group
@@ -31,7 +31,6 @@ func NewLoginView(r *foundation.Rect) *LoginView {
 	lv.raw.End()
 	lv.v.BindRaw(lv.raw)
 
-	// 计算居中布局
 	inputWidth := r.Width - 40
 	if inputWidth > 300 {
 		inputWidth = 300
@@ -48,22 +47,18 @@ func NewLoginView(r *foundation.Rect) *LoginView {
 		startY = r.Y
 	}
 
-	// 账户输入框
 	lv.usernameInput = textfield.NewUITextField(startX, startY, inputWidth, inputHeight, "Username")
 	lv.v.AddSubview(lv.usernameInput.View())
 
-	// 密码输入框
 	lv.passwordInput = textfield.NewUISecretTextField(startX, startY+inputHeight+spacing, inputWidth, inputHeight, "Password")
 	lv.v.AddSubview(lv.passwordInput.View())
 
-	// 登录按钮
 	lv.loginButton = button.NewUIButton(&foundation.Rect{X: startX, Y: startY + (inputHeight+spacing)*2, Width: inputWidth, Height: inputHeight}, "Login")
 	if _, themed := theme.Current(); themed {
 		lv.loginButton.SetVariant(button.Primary)
 	}
 	lv.v.AddSubview(lv.loginButton.View())
 
-	// 绑定点击事件
 	lv.loginButton.OnTouchUpInside(func() {
 		if lv.onLoginClick != nil {
 			lv.onLoginClick(lv.usernameInput.Text(), lv.passwordInput.Text())

@@ -1,9 +1,8 @@
 //go:build cgo && ((darwin && (amd64 || arm64)) || fltk2go_quickjs)
 
-// Package quickjs_bridge 以 cgo 封装 QuickJS-ng 的 C API。
+// Package quickjs_bridge 以 cgo 封装 QuickJS-ng 的 C API，不含 uikit 语义。
 //
-// 边界：本包只做 cgo 与 C 类型转换，不含任何 uikit 语义，也不认识 JS 之外的业务概念。
-// 一个 JSRuntime 及其派生对象只能在创建它的那个 OS 线程上使用，与 FLTK 事件循环同线程。
+// JSRuntime 及其派生对象只能在创建它的 OS 线程上使用。
 package quickjs_bridge
 
 /*
@@ -70,8 +69,7 @@ func (rt *JSRuntime) RunGC() {
 	C.JS_RunGC(rt.ptr)
 }
 
-// MemoryUsedBytes 返回 JS 堆当前占用的字节数。
-// 用来判断绑定层有没有漏引用：反复建对象再回收后，这个值应当回到原位。
+// MemoryUsedBytes 返回 JS 堆当前占用的字节数，可用来检查引用泄漏。
 func (rt *JSRuntime) MemoryUsedBytes() int64 {
 	rt.assertThread()
 
@@ -80,8 +78,8 @@ func (rt *JSRuntime) MemoryUsedBytes() int64 {
 	return int64(usage.memory_used_size)
 }
 
-// ExecutePendingJobs 清空微任务队列，返回执行的任务数。
-// Promise 的后续回调靠它推进，宿主必须在每次回到事件循环前调用。
+// ExecutePendingJobs 执行微任务队列，返回执行的任务数。宿主每次回到事件循环前都要调用，
+// 否则 Promise 不会推进。
 func (rt *JSRuntime) ExecutePendingJobs() (int, error) {
 	rt.assertThread()
 
@@ -266,8 +264,7 @@ func (rt *JSRuntime) assertThread() {
 	}
 }
 
-// currentThreadID 取当前 OS 线程标识。QuickJS 的运行时不是线程安全的，
-// 跨线程调用必须当场失败，而不是产生难以复现的内存损坏。
+// currentThreadID 返回当前 OS 线程标识，用来拒绝跨线程调用。
 func currentThreadID() uint64 {
 	return uint64(C.qjs_current_thread_id())
 }

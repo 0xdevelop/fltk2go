@@ -43,7 +43,6 @@ func (m *UIMenuBar) buildMenu(items []MenuItem, prefix string) {
 	for _, item := range items {
 		path := prefix + item.Title
 		if len(item.Children) > 0 {
-			// Submenu
 			flags := item.Flags | fltk_bridge.SUBMENU
 			m.raw.AddEx(path, item.Shortcut, item.Callback, flags)
 			m.buildMenu(item.Children, path+"/")

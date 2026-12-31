@@ -50,21 +50,18 @@ type Color struct {
 	ColorName string // optional, for display
 }
 
-// ColorWithRGB supports multiple input forms while keeping a single exported API.
+// ColorWithRGB converts one of these forms to a Color:
+//   - 3 or 4 integers: r, g, b and an optional alpha, clamped to 0-255
+//   - an integer 0xRRGGBB, or 0xRRGGBBAA if it is above 0xFFFFFF
+//   - "#RGB", "#RGBA", "#RRGGBB" or "#RRGGBBAA", with "#", "0x" or no prefix
+//   - "rgb(r,g,b)", "rgba(r,g,b,a)", "r,g,b" or "r,g,b,a"; components may be
+//     percentages
+//   - a color name such as "dark-red"
 //
-// Supported:
-//   - ColorWithRGB(uint8,uint8,uint8)
-//   - ColorWithRGB(int,int,int) / uint/uint8 混用也可以（会 clamp 到 0~255）
-//   - ColorWithRGB("#RGB" / "#RGBA" / "#RRGGBB" / "#RRGGBBAA")
-//   - ColorWithRGB("0xRRGGBB" / "0xRRGGBBAA")
-//   - ColorWithRGB("RRGGBB" / "RRGGBBAA")
-//   - ColorWithRGB("rgb(r,g,b)" / "rgba(r,g,b,a)")
-//   - ColorWithRGB("r,g,b" / "r,g,b,a")
+// Alpha is ignored. Anything else returns white.
 func ColorWithRGB(args ...any) Color {
-	// default white
 	def := Color{Rgb: packRGB(255, 255, 255), RgbHex: rgbToHex(255, 255, 255), RgbStr: rgbToStr(255, 255, 255), ColorName: "rgb"}
 
-	// 1) (r,g,b) 或 (r,g,b,a)
 	if len(args) == 3 || len(args) == 4 {
 		r, ok := toByte(args[0])
 		if !ok {
@@ -78,18 +75,15 @@ func ColorWithRGB(args ...any) Color {
 		if !ok {
 			return def
 		}
-		// 第 4 个 alpha 允许传入，但 Color 结构不存 alpha（最小化改动）；你将来要用再扩展结构即可
 		return Color{Rgb: packRGB(r, g, b), RgbHex: rgbToHex(r, g, b), RgbStr: rgbToStr(r, g, b), ColorName: "rgb"}
 	}
 
-	// 2) 单参数：string 或 整数 0xRRGGBB/0xRRGGBBAA
 	if len(args) == 1 {
 		switch v := args[0].(type) {
 		case string:
 			if c, ok := parseColorString(v); ok {
 				return c
 			}
-			// 也允许走你现有的命名色（不额外暴露任何 API）
 			return colorByName(strings.ToLower(strings.TrimSpace(v)))
 		case uint:
 			if c, ok := parseColorUint64(uint64(v)); ok {
@@ -143,13 +137,11 @@ func unpackRGB(rgb uint) (r, g, b uint8) {
 }
 
 func colorByName(name string) Color {
-	// default white
 	ac := ColorWithRGB(255, 255, 255)
 
 	var fltkColor fltk_bridge.Color
 
 	switch name {
-	// System
 	case "foreground":
 		fltkColor = fltk_bridge.FOREGROUND_COLOR
 	case "background":
@@ -161,7 +153,6 @@ func colorByName(name string) Color {
 	case "selection":
 		fltkColor = fltk_bridge.SELECTION_COLOR
 
-	// Grays
 	case "gray0":
 		fltkColor = fltk_bridge.GRAY0
 	case "dark3":
@@ -177,7 +168,6 @@ func colorByName(name string) Color {
 	case "light3":
 		fltkColor = fltk_bridge.LIGHT3
 
-	// Base
 	case "black":
 		fltkColor = fltk_bridge.BLACK
 	case "white":
@@ -195,7 +185,6 @@ func colorByName(name string) Color {
 	case "cyan":
 		fltkColor = fltk_bridge.CYAN
 
-	// Dark variants
 	case "dark-red":
 		fltkColor = fltk_bridge.DARK_RED
 	case "dark-green":
@@ -209,7 +198,6 @@ func colorByName(name string) Color {
 	case "dark-cyan":
 		fltkColor = fltk_bridge.DARK_CYAN
 	default:
-		// Unknown color name, return default white
 		return ac
 	}
 

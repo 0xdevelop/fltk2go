@@ -5,7 +5,7 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/textlayout"
 )
 
-// TableViewCell：UITableViewCell 的最小抽象
+// TableViewCell 是表格的一个单元格。
 type TableViewCell struct {
 	ReuseID string
 
@@ -31,7 +31,7 @@ func NewCell(reuseID string) *TableViewCell {
 	}
 }
 
-// PrepareForReuse：复用前清理状态
+// PrepareForReuse 在复用前清除文字和选中状态。
 func (c *TableViewCell) PrepareForReuse() {
 	c.Text = ""
 	c.preparedText = nil
