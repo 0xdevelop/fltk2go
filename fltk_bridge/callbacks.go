@@ -8,7 +8,6 @@ package fltk_bridge
 import "C"
 import "fmt"
 
-// Parameterless callbacks
 type callbackMap struct {
 	callbackMap map[uintptr]func()
 	id          uintptr
@@ -32,9 +31,6 @@ func (m *callbackMap) invoke(id uintptr) {
 		callback()
 	}
 }
-func (m *callbackMap) isEmpty() bool {
-	return len(m.callbackMap) == 0
-}
 func (m *callbackMap) size() int {
 	return len(m.callbackMap)
 }
@@ -51,7 +47,6 @@ func _go_callbackHandler(id uintptr) {
 	globalCallbackMap.invoke(id)
 }
 
-// Event handlers
 type eventHandlerMap struct {
 	eventHandlerMap map[int]func(Event) bool
 	id              int
@@ -98,7 +93,6 @@ func _go_eventHandler(handlerId C.int, event C.int) C.int {
 	return 0
 }
 
-// Draw handlers
 type drawHandlerMap struct {
 	drawHandlerMap map[uintptr]func(func())
 	id             uintptr
@@ -123,17 +117,6 @@ func (m *drawHandlerMap) unregister(id uintptr) {
 func (m *drawHandlerMap) invoke(id uintptr, baseDraw func()) {
 	if handler, ok := m.drawHandlerMap[id]; ok && handler != nil {
 		handler(baseDraw)
-	}
-}
-func (m *drawHandlerMap) isEmpty() bool {
-	return len(m.drawHandlerMap) == 0
-}
-func (m *drawHandlerMap) size() int {
-	return len(m.drawHandlerMap)
-}
-func (m *drawHandlerMap) clear() {
-	for id := range m.drawHandlerMap {
-		delete(m.drawHandlerMap, id)
 	}
 }
 

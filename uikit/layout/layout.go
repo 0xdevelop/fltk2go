@@ -17,8 +17,7 @@ func (r Rect) Intersects(other Rect) bool {
 		r.Y < other.Y+other.H && r.Y+r.H > other.Y
 }
 
-// Node is an element in the Virtual Layout Tree.
-// It decouples Measure, Layout, and Draw phases for high performance.
+// Node is an element of a layout tree. Call Measure and Layout before Draw.
 type Node interface {
 	Measure(maxWidth int) (int, int)
 	Layout(x, y int)
@@ -26,7 +25,7 @@ type Node interface {
 	Bounds() Rect
 }
 
-// TextNode is a leaf node that renders text using cached text segments.
+// TextNode is a leaf node that shows wrapped text.
 type TextNode struct {
 	Text       string
 	Font       fltk_bridge.Font
@@ -85,7 +84,7 @@ func (n *TextNode) Layout(x, y int) {
 
 func (n *TextNode) Draw(viewport Rect) {
 	if !n.rect.Intersects(viewport) {
-		return // Skip rendering if outside viewport (Dirty Rect concept)
+		return
 	}
 	if n.layoutResult == nil {
 		return
@@ -101,7 +100,6 @@ func (n *TextNode) Draw(viewport Rect) {
 
 	for i, line := range n.layoutResult.Lines {
 		lineY := n.rect.Y + i*lineHeight
-		// Render only visible lines within the dirty rect
 		if lineY+lineHeight >= viewport.Y && lineY <= viewport.Y+viewport.H {
 			fltk_bridge.Draw(line.Text, n.rect.X, lineY, n.rect.W, lineHeight, n.Align)
 		}
@@ -112,12 +110,11 @@ func (n *TextNode) Bounds() Rect {
 	return n.rect
 }
 
-// ViewNode is a leaf node that wraps an existing Viewable component.
-// It manages the position and size of the underlying FLTK widget during layout.
+// ViewNode is a leaf node that places an existing view.
 type ViewNode struct {
 	View view.Viewable
 
-	// Optional fixed size constraints. If 0, it uses the widget's current size.
+	// FixedWidth and FixedHeight set the size in pixels. 0 uses the current size.
 	FixedWidth  int
 	FixedHeight int
 
@@ -151,7 +148,7 @@ func (n *ViewNode) Measure(maxWidth int) (int, int) {
 }
 
 func (n *ViewNode) Layout(x, y int) {
-	w, h := n.Measure(0) // Unconstrained measure to get the preferred size
+	w, h := n.Measure(0)
 	n.rect = Rect{X: x, Y: y, W: w, H: h}
 
 	if n.View != nil && n.View.View() != nil && n.View.View().Raw() != nil {
@@ -161,18 +158,8 @@ func (n *ViewNode) Layout(x, y int) {
 	}
 }
 
-func (n *ViewNode) Draw(viewport Rect) {
-	// For ViewNode, FLTK handles drawing the underlying widget natively.
-	// We don't need to manually draw it here, but we could toggle its visibility
-	// based on the dirty rect for extreme optimization (optional).
-	if n.View != nil && n.View.View() != nil && n.View.View().Raw() != nil {
-		if !n.rect.Intersects(viewport) {
-			// n.View.View().Raw().Hide() // Optional
-		} else {
-			// n.View.View().Raw().Show() // Optional
-		}
-	}
-}
+// Draw does nothing, because FLTK draws the view.
+func (n *ViewNode) Draw(viewport Rect) {}
 
 func (n *ViewNode) Bounds() Rect {
 	return n.rect
@@ -299,7 +286,7 @@ func (c *ContainerNode) Bounds() Rect {
 	return c.rect
 }
 
-// Engine acts as the top-level renderer for a Virtual Layout Tree.
+// Engine renders a layout tree.
 type Engine struct {
 	Root Node
 }
@@ -310,8 +297,7 @@ func NewEngine(root Node) *Engine {
 	}
 }
 
-// Render recalculates bounds if needed and draws only the nodes within the viewport.
-// Uses FLTK's PushClip and PopClip for hardware-level dirty rect culling.
+// Render draws the nodes inside viewport. Measure and lay out the root first.
 func (e *Engine) Render(viewport Rect) {
 	if e.Root == nil {
 		return
@@ -322,8 +308,7 @@ func (e *Engine) Render(viewport Rect) {
 	e.Root.Draw(viewport)
 }
 
-// LayoutView wraps an Engine into a standard Viewable component,
-// so it can receive events via On() and be added via AddSubview().
+// LayoutView is a view that lays out and shows the tree of an Engine.
 type LayoutView struct {
 	raw    *fltk_bridge.Box
 	v      view.UIView
@@ -332,8 +317,6 @@ type LayoutView struct {
 
 // NewLayoutView creates a LayoutView.
 func NewLayoutView(x, y, w, h int, engine *Engine) *LayoutView {
-	// Create a transparent box to act as the host widget for the layout.
-	// We use NO_BOX so it doesn't draw its own background, we'll draw via the engine.
 	box := fltk_bridge.NewBox(fltk_bridge.NO_BOX, x, y, w, h, "")
 
 	lv := &LayoutView{
@@ -344,16 +327,10 @@ func NewLayoutView(x, y, w, h int, engine *Engine) *LayoutView {
 	lv.v.BindRaw(box)
 
 	box.SetDrawHandler(func(defaultDraw func()) {
-		// Custom draw: render the layout engine
 		if lv.engine != nil {
-			// Update layout bounds to match the widget
 			bx, by, bw, bh := box.X(), box.Y(), box.W(), box.H()
 
-			// If the root is a node, measure and layout
 			if lv.engine.Root != nil {
-				// We don't re-measure and re-layout every frame in a real app unless dirty,
-				// but for simplicity here we layout if size changes.
-				// In a full implementation we'd check if bounds changed.
 				lv.engine.Root.Measure(bw)
 				lv.engine.Root.Layout(bx, by)
 			}
