@@ -191,19 +191,27 @@ go run ./counter/main.go      # 单个示例，可在 IDE 里断点调试
 
 ### 发布示例与 SDK
 
-业务提交先在本机跑 `./build.sh`，通过后提交并同步 `main`。在干净且与远端一致的 `main` 运行一次 `./release.sh` 或 `./git_tag.sh`。两者使用同一个升版入口，只向 `main` 推送配置版本和本版 changelog。升版提交标题是 `Prepare release vX.Y.Z_YYYY-MM-DD_HH:MM:SS_UTC`，只表示申请发版。旧标题 `Release:--: v...` 仍可恢复。是否发布成功，以回读 GitHub Latest、最高正式标签和 `latest` 为准。changelog 从远端 `latest` 起算，只略过完整匹配的新旧升版标题。后续由 Actions 独立完成，可以关机。
+合并到 `main` 后执行一次 `./git_tag.sh`。它和 `./release.sh` 是同一个入口：在本机只触发 Actions 的 `Release_Build`，不改文件，之后可以关机。指定版本用 `./git_tag.sh vX.Y.Z`，不写就自动加一。需要登录过 `gh` 且有写权限，也可以在 Actions 页面手动运行。
 
-1. `PreBuild` 分别在 macOS、Windows、Linux amd64 和 Linux arm64 原生编译 FLTK。各平台直接写回自己的静态库、配置、清单和 cgo，校验共享头文件。遇到业务提交或不一致的头文件立即停止，保留已成功的库提交。无需中转 artifact。
-2. `Prepare` 锁定四端写回后的同一提交和 FLTK 上游版本。`Build` 按平台复核静态库、执行测试、分别打正式包和测试包。正式包使用 Go 的 `release` 构建标签关闭调试服务。两个 universal DMG、六个 ZIP 逐个检查架构、源码提交和构建模式，上传草稿后下载比对。
-3. 八个包全部通过才公开 Release 和版本标签。回读 GitHub Latest 和最高正式标签后更新 `latest`，再按实际成功版本保留两版。三处都核对成功后，只删除本仓发布流程生成、版本不高于成功版本且对应运行已结束的草稿。人工草稿、仍在运行、将来版本和核对不清的草稿都保留。草稿清理失败不影响已经发布的结果，可用 `cleanup` 补跑。下一次开发前用 `git pull --ff-only` 取回线上写入的库。
+| 步骤 | 做什么 | 失败后 |
+|---|---|---|
+| PreBuild | 四个平台各自编译 FLTK 静态库，有变化才提交到 `main` | 没有版本变化，已提交的静态库保留 |
+| Pin | 核对四份静态库来自同一份 FLTK，定下要构建的提交和版本号 | 没有版本变化 |
+| Build | 四个平台测试、打正式包和测试包、检查包内容 | 没有版本变化 |
+| Release | 建草稿并传完 8 个包；`git_tag.sh` 写版本号和 changelog、提交、打标签，和 `latest` 一次推送；最后公开草稿 | 推送前失败没有版本变化，留下的草稿下次发同一版本时重建；推送后失败，重跑就接着公开 |
+| RemoveOldRelease | 只保留最近两个版本 | 不影响发版结果 |
 
-默认用 GitHub 托管机。自托管 Mac 需有 `self-hosted`、`macOS`、`ARM64` 标签并装好 Xcode 工具、CMake、create-dmg、gh、jq。设置仓库变量 `USE_SELF_HOSTED_MAC=true` 后，SDK 和示例打包都走该机器。普通 PR 测试继续用托管机。
+- **失败后怎么办**：临时故障在原运行点 **Re-run failed jobs**；代码有错就修好合并，再执行一次 `./git_tag.sh`，仍用同一个版本号。
+- **发版期间不要往 `main` 合并**。构建开始后有新提交，最后的推送会被拒绝。这时要重新执行 `./git_tag.sh`，只重跑失败的任务没有用。
+- **只演练**：在 Actions 页面勾选 `dry_run`，四个平台照常编译、测试和打包，不提交、不打标签、不发布，fork 上也能用。
+- 安装包里记录的提交是版本提交的前一个，两者只差版本号和 changelog。
+- 下次开发前用 `git pull --ff-only` 取回线上提交的静态库和版本号。
 
-排队失败且确认未拿到 runner 时，`Requeue` 自动只重排失败作业，发版上限 40 次，普通测试上限 4 次。Actions 列表里的标题写成 `Release_Build #60 · 第 4 次 · success · 无需重排` 或 `Release_Build #60 · 第 1 次 · failure · 检查是否重排`，用上游工作流名、运行序号、次数和结论。取消、跳过、升版提交跳过 `Test` 和次数用尽都会写明原因。标题不表示已经重排，实际结果看作业日志。`Requeue` 靠运行的 `name` 区分 `Test`，`test.yml` 不宜另设 `run-name`。编译、测试和验包失败保留错误。临时故障排除后在 Actions 原运行选择 **Re-run failed jobs**。本机已有 gh 时也可以运行 `./release.sh --resume [run-id]`。不带编号时取最近一次推送触发的发布。原提交之后出现其他代码时拒绝续跑。
+`release.sh` 负责串联，开头几行是本仓配置；`git_tag.sh` 只在全部通过后收尾；fltk2go 特有的编译、测试和打包在 [fltk.sh](.github/scripts/fltk.sh)。
 
-手动运行 `Release_Build` 时，`full` 可补跑完整发布，`prebuild` 仅编译检查 SDK，`release` 和 `test` 只打指定包，`verify` 本次跑完整验包且不上传，`latest` 修复已发布版本的别名，`cleanup` 单独清理。代码出错保留版本号，修复后发下一版。
+Mac 没排到机器时，`requeue.yml` 只重排没排到的任务：第 1、3、5、7 次用 GitHub 官方机器，第 2、4、6、8 次用自建机器，自建机器 15 分钟没接单就换回官方。执行失败或断线的不重排。自建机器需要 `self-hosted`、`macOS`、`ARM64` 标签，并装好 Xcode 命令行工具、CMake 和 create-dmg；它打出的 DMG 没有安装窗口的背景图和图标摆放。
 
-发布参数见 [release.json](.github/release.json)，由已安装 xjb-coding 的 `scripts/release/render.mjs` 在临时目录生成后对照合并。开发本仓无需安装插件，项目专属编译和写回集中在 [fltk.sh](.github/scripts/fltk.sh)。
+修改发版脚本后执行 `python3 .github/scripts/test_release.py` 和 `python3 .github/scripts/test_requeue.py`。
 
 ---
 

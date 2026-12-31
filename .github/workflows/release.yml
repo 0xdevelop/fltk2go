@@ -1,159 +1,116 @@
+# 由 release.sh 触发，也可以在 Actions 页面手动运行。步骤的内容在 release.sh 开头配置
 name: Release_Build
+run-name: "Release_Build ${{ inputs.version || '自动版本' }}${{ inputs.dry_run && ' 演练' || '' }}"
 
 on:
-  push:
-    branches: ['main']
-    paths: ['changelog/v*.md']
   workflow_dispatch:
     inputs:
-      operation:
-        description: 仅 full 能发布新版本
-        type: choice
-        options: [full, prebuild, release, test, verify, latest, cleanup]
-        default: full
+      version:
+        description: 版本号 vX.Y.Z，留空则自动加一
+        type: string
+      dry_run:
+        description: 只演练，不提交也不发布
+        type: boolean
 
 permissions:
   contents: read
 concurrency:
   group: release
-  queue: max
 env:
-  OPERATION: ${{ inputs.operation || 'full' }}
+  DRY_RUN: ${{ inputs.dry_run }}
 defaults:
   run:
     shell: bash
 
 jobs:
   PreBuild:
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (startsWith(github.event.head_commit.message, 'Release:--: v') ||
-       startsWith(github.event.head_commit.message, 'Prepare release v') ||
-       inputs.operation == 'full' || inputs.operation == 'prebuild')
-    permissions:
-      contents: write
-    uses: ./.github/workflows/fltk_prebuild.yml
-    with:
-      operation: ${{ inputs.operation || 'full' }}
-
-  Prepare:
-    needs: PreBuild
-    if: >-
-      !cancelled() && inputs.operation != 'prebuild' &&
-      (needs.PreBuild.result == 'success' ||
-       (needs.PreBuild.result == 'skipped' && inputs.operation && inputs.operation != 'full')) &&
-      github.ref == 'refs/heads/main' &&
-      (startsWith(github.event.head_commit.message, 'Release:--: v') ||
-       startsWith(github.event.head_commit.message, 'Prepare release v') || inputs.operation)
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    outputs:
-      sha: ${{ steps.target.outputs.sha }}
-      draft: ${{ steps.target.outputs.draft }}
-      build: ${{ steps.target.outputs.build }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@v7
-        with: {"go-version-file":"go.mod"}
-      - id: target
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/release.sh prepare
-
-  Build:
-    needs: Prepare
-    if: "!cancelled() && needs.Prepare.result == 'success' && needs.Prepare.outputs.build == 'true'"
-    strategy:
+    if: ${{ !github.event.repository.fork || inputs.dry_run }}
+    strategy: &platforms
       fail-fast: false
       matrix:
         include:
-          - os: darwin
-            arch: universal
-            runner: macos-15
-            ext: dmg
-            selfHosted: [self-hosted, macOS, ARM64]
-          - os: windows
-            arch: amd64
-            runner: windows-latest
-            ext: zip
-          - os: linux
-            arch: amd64
-            runner: ubuntu-24.04
-            ext: zip
-          - os: linux
-            arch: arm64
-            runner: ubuntu-24.04-arm
-            ext: zip
-    runs-on: ${{ (vars.USE_SELF_HOSTED == 'true' || (matrix.os == 'darwin' && vars.USE_SELF_HOSTED_MAC == 'true')) && matrix.selfHosted || matrix.runner }}
-    env:
+          - {os: darwin, arch: universal, runner: macos-15, selfHosted: [self-hosted, macOS, ARM64]}
+          - {os: windows, arch: amd64, runner: windows-latest}
+          - {os: linux, arch: amd64, runner: ubuntu-24.04}
+          - {os: linux, arch: arm64, runner: ubuntu-24.04-arm}
+    # 单数次用官方 runner，双数次换自建 runner，由 requeue.yml 触发重跑
+    runs-on: &runner >-
+      ${{ matrix.selfHosted && contains(fromJSON('["2","4","6","8"]'), github.run_attempt) && matrix.selfHosted || matrix.runner }}
+    permissions:
+      contents: write
+    env: &target
       TARGET_OS: ${{ matrix.os }}
       TARGET_ARCH: ${{ matrix.arch }}
-      TARGET_EXT: ${{ matrix.ext }}
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.Prepare.outputs.sha }}
-          persist-credentials: false
-      - uses: actions/setup-go@v7
-        with: {"go-version-file":"go.mod"}
-      - name: PreBuild
-        run: bash .github/scripts/fltk.sh prebuild
-      - name: Build release
-        if: env.OPERATION == 'full' || env.OPERATION == 'verify' || env.OPERATION == 'release'
-        run: bash .github/scripts/fltk.sh build release
-      - name: Build test
-        if: env.OPERATION == 'full' || env.OPERATION == 'verify' || env.OPERATION == 'test'
-        run: bash .github/scripts/fltk.sh build test
-      - name: Verify and upload
-        if: env.OPERATION == 'full' || env.OPERATION == 'verify'
-        env:
-          GH_TOKEN: ${{ env.OPERATION == 'full' && github.token || '' }}
-          DRAFT_ID: ${{ needs.Prepare.outputs.draft }}
-          TARGET_SHA: ${{ needs.Prepare.outputs.sha }}
-        run: bash .github/release.sh verify
+        with: {ref: main, fetch-depth: 0}
+      - &identity
+        run: |
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"
+      - &go
+        uses: actions/setup-go@v7
+        with: {go-version-file: go.mod}
+      - run: ./release.sh prebuild
 
-  Publish:
-    needs: [Prepare, Build]
-    if: >-
-      !cancelled() && needs.Prepare.result == 'success' &&
-      (needs.Build.result == 'success' || needs.Prepare.outputs.build != 'true') &&
-      (inputs.operation == 'latest' || inputs.operation == 'full' || github.event_name == 'push')
+  Pin:
+    needs: PreBuild
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.pin.outputs.sha }}
+      version: ${{ steps.pin.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: main}
+      - *go
+      - id: pin
+        run: ./release.sh pin
+        env:
+          VERSION: ${{ inputs.version }}
+
+  Build:
+    needs: Pin
+    strategy: *platforms
+    runs-on: *runner
+    env: *target
+    steps:
+      - uses: actions/checkout@v7
+        with: {ref: "${{ needs.Pin.outputs.sha }}", persist-credentials: false}
+      - *go
+      - run: ./release.sh build
+        env:
+          VERSION: ${{ needs.Pin.outputs.version }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.os }}-${{ matrix.arch }}
+          path: examples/build/upload_tmp_dir/*
+          if-no-files-found: error
+
+  Release:
+    needs: [Pin, Build]
+    if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.Pin.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.Prepare.outputs.sha }}
-          fetch-depth: 0
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          DRAFT_ID: ${{ needs.Prepare.outputs.draft }}
-          TARGET_SHA: ${{ needs.Prepare.outputs.sha }}
-        run: bash .github/release.sh publish
+        with: {ref: "${{ needs.Pin.outputs.sha }}", fetch-depth: 0}
+      - *identity
+      - uses: actions/download-artifact@v8
+        with: {path: dist, merge-multiple: true}
+      - run: ./release.sh publish
 
   RemoveOldRelease:
-    needs: [Prepare, Publish]
-    if: >-
-      !cancelled() && needs.Prepare.result == 'success' &&
-      (inputs.operation == 'cleanup' ||
-       (needs.Publish.result == 'success' && inputs.operation != 'latest'))
-    continue-on-error: ${{ inputs.operation != 'cleanup' }}
+    needs: Release
+    continue-on-error: true
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.Prepare.outputs.sha }}
-          fetch-depth: 0
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ needs.Prepare.outputs.sha }}
-        run: bash .github/release.sh cleanup
+      - run: ./release.sh cleanup
