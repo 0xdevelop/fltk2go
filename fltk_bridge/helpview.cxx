@@ -5,27 +5,6 @@
 #include "event_handler.h"
 
 
-// Implemented:
-//  Create HelpView
-//  directory()
-//  filename()
-//  find()
-//  load()
-//  leftline()
-//  topline()
-
-// TODO:
-//  handle()
-//  link()
-//  resize()
-//  scrollbar_size()
-//  select_all()
-//  size()
-//  textcolor()
-//  textfont()
-//  textsize()
-//  title()
-
 class GHelp_View : public EventHandler<Fl_Help_View> {
 public:
   GHelp_View(int x, int y, int w, int h, const char *label)

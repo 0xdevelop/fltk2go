@@ -32,9 +32,8 @@ type Series struct {
 	Color uint
 }
 
-// The palettes keep neighbors apart for color blind readers. Their order
-// matters. Beyond the last color everything is gray: combine small series or
-// use several charts instead.
+// The order keeps neighboring colors apart for color blind readers. Series beyond
+// the last color are gray.
 var (
 	lightPalette = [...]uint{0x257DE000, 0xF4723000, 0x00B89400, 0xF2A60000, 0xEE7FAC00, 0x008A1700, 0x6A4CE200, 0xEC464700}
 	darkPalette  = [...]uint{0x338CED00, 0xE7662400, 0x00A88800, 0xD28E0500, 0xE24D8B00, 0x0AAC2300, 0x9887EF00, 0xEB626300}

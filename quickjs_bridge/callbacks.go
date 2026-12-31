@@ -16,10 +16,7 @@ import (
 	"unsafe"
 )
 
-// JS 调用宿主函数时，C 侧只回传注册 id 与基本类型参数，
-// 由本文件查表后调用对应的 Go 闭包。与 fltk_bridge 的回调表同一形态。
-//
-// 不同运行时可以分别在各自的 OS 线程上使用，共享表由锁保护。
+// hostHandler 保存一个可由 JS 调用的 Go 函数。注册表由锁保护，不同运行时可以在各自的线程上使用。
 type hostHandler struct {
 	context      *JSContext
 	numberHandle func(args []float64) float64
@@ -80,8 +77,7 @@ func unregisterHandlersForContext(c *JSContext) {
 	}
 }
 
-// reportHostPanic 把宿主回调里的 panic 落地成日志。
-// panic 不能穿过 QuickJS 的 C 栈帧：那会跳过 C 的清理逻辑，让引擎状态不可信。
+// reportHostPanic 记录宿主回调里的 panic。panic 不能穿过 QuickJS 的 C 栈帧。
 func reportHostPanic(id int32, recovered any) {
 	fmt.Fprintf(os.Stderr, "quickjs_bridge: host handler %d panicked: %v\n", id, recovered)
 }

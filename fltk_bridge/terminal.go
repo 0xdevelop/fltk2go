@@ -10,9 +10,7 @@ import (
 	"unsafe"
 )
 
-// Terminal is the native FLTK ANSI/VT output surface. It parses arbitrary
-// incremental UTF-8 and escape-sequence chunks, but deliberately does not own a
-// PTY or SSH connection; transport lifecycle remains an application concern.
+// Terminal shows ANSI/VT output. The caller owns the PTY or SSH connection.
 type Terminal struct {
 	Group
 }
@@ -27,9 +25,8 @@ func (t *Terminal) ptrTerminal() *C.Fl_Terminal {
 	return (*C.Fl_Terminal)(unsafe.Pointer(t.ptr()))
 }
 
-// AppendBytes feeds a raw terminal byte-stream chunk. Embedded NUL bytes are
-// preserved at the bridge boundary and split UTF-8/ANSI sequences remain the
-// native terminal parser's responsibility.
+// AppendBytes writes raw terminal output. Chunks may split UTF-8 characters and
+// escape sequences, and may contain NUL bytes.
 func (t *Terminal) AppendBytes(data []byte) {
 	if len(data) == 0 {
 		return
@@ -54,9 +51,7 @@ func (t *Terminal) Text(linesBelowCursor ...bool) string {
 	return C.GoString(value)
 }
 
-// SelectedText returns a copy of the current native mouse selection. It is
-// intentionally separate from Text so clipboard actions cannot accidentally
-// copy the complete scrollback buffer.
+// SelectedText returns the text selected with the mouse, not the whole scrollback.
 func (t *Terminal) SelectedText() string {
 	value := C.go_fltk_Terminal_selected_text(t.ptrTerminal())
 	if value == nil {
@@ -66,8 +61,7 @@ func (t *Terminal) SelectedText() string {
 	return C.GoString(value)
 }
 
-// PasteClipboard requests FLTK clipboard contents for this terminal. Delivery
-// arrives as a normal PASTE event and is forwarded by UITerminalView.OnInput.
+// PasteClipboard requests the clipboard text, which arrives as a PASTE event.
 func (t *Terminal) PasteClipboard() {
 	C.go_fltk_Terminal_paste_clipboard(t.ptrTerminal())
 }
@@ -105,8 +99,8 @@ func (t *Terminal) ScrollMaximum() int {
 	return int(C.go_fltk_Terminal_scroll_maximum(t.ptrTerminal()))
 }
 
-// ScrollTo moves the viewport to a clamped history offset measured in rows
-// above the live bottom.
+// ScrollTo moves the viewport to rowsFromBottom rows above the live bottom. The
+// value is clamped to the history.
 func (t *Terminal) ScrollTo(rowsFromBottom int) {
 	C.go_fltk_Terminal_scroll_to(t.ptrTerminal(), C.int(rowsFromBottom))
 }

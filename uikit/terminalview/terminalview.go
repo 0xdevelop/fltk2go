@@ -12,55 +12,48 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
-// Size is the terminal grid size in character cells. It is transport-neutral
-// and can be passed directly to PTY, SSH window-change, or ConPTY adapters.
+// Size is the size of the terminal in character cells.
 type Size struct {
 	Columns int
 	Rows    int
 }
 
-// KeyEvent is a stable, testable projection of FLTK keyboard state.
+// KeyEvent is a key press passed to EncodeKey.
 type KeyEvent struct {
 	Key   int
 	Text  string
 	State int
 }
 
-// ContextMenuState describes terminal state at the exact right-click that
-// requests an application-owned context menu. Applications can use it to
-// disable Copy without reaching through to the native FLTK widget.
+// ContextMenuState describes the terminal at the time of a right click, for example
+// to disable Copy.
 type ContextMenuState struct {
 	HasSelection bool
 	InputEnabled bool
 }
 
-// TextMatch identifies a literal case-insensitive match in the terminal's
-// rendered text. Line, Column, and Length are measured in Unicode code points,
-// so callers can present stable positions without exposing byte offsets.
+// TextMatch is a match in the terminal text. Line, Column and Length count Unicode
+// code points.
 type TextMatch struct {
 	Line   int
 	Column int
 	Length int
 }
 
-// TextSearchOptions controls terminal retained-output matching. The zero value
-// preserves SearchText's Unicode-aware case-insensitive behavior.
+// TextSearchOptions controls searching. The zero value ignores case.
 type TextSearchOptions struct {
 	CaseSensitive     bool
 	WholeWord         bool
 	RegularExpression bool
 }
 
-// SearchText returns every non-overlapping literal match in display order.
-// Matching follows Unicode simple case folding and treats a whitespace-only
-// query as empty. Keeping this pure makes search state and navigation an
-// application concern while the reusable terminal owns text/grid semantics.
+// SearchText returns all non-overlapping matches in order, ignoring case. A blank
+// query matches nothing.
 func SearchText(text, query string) []TextMatch {
 	return SearchTextWithOptions(text, query, TextSearchOptions{})
 }
 
-// SearchTextWithOptions returns every non-overlapping literal match in display
-// order using the requested case-sensitivity policy.
+// SearchTextWithOptions is SearchText with options.
 func SearchTextWithOptions(text, query string, options TextSearchOptions) []TextMatch {
 	if strings.TrimSpace(query) == "" {
 		return nil
@@ -92,9 +85,8 @@ func SearchTextWithOptions(text, query string, options TextSearchOptions) []Text
 	return matches
 }
 
-// ValidateTextSearchQuery reports whether a query is valid for the requested
-// search mode. Literal queries are always valid; blank regular expressions are
-// treated as an empty search to match SearchTextWithOptions.
+// ValidateTextSearchQuery returns an error if a query cannot be searched. Only
+// regular expressions can be invalid.
 func ValidateTextSearchQuery(query string, options TextSearchOptions) error {
 	if !options.RegularExpression || strings.TrimSpace(query) == "" {
 		return nil
@@ -224,9 +216,8 @@ func scrollActionForKey(event KeyEvent) terminalScrollAction {
 	}
 }
 
-// UITerminalView is a native ANSI/VT presentation and input surface. It owns
-// terminal parsing, scrollback, selection, focus, and key-sequence translation;
-// it intentionally does not own a process or network connection.
+// UITerminalView is a terminal with scrollback, selection and key input. The
+// application owns the process or network connection.
 type UITerminalView struct {
 	v                  view.UIView
 	raw                *fltk_bridge.Terminal
@@ -255,9 +246,7 @@ func NewUITerminalView(r *foundation.Rect) *UITerminalView {
 		r = &foundation.Rect{X: 0, Y: 0, Width: 640, Height: 400}
 	}
 	raw := fltk_bridge.NewTerminal(r.X, r.Y, r.Width, r.Height)
-	// Fl_Terminal is an Fl_Group because it owns native scrollbars. Close its
-	// implicit construction group immediately so subsequently created application
-	// widgets cannot become accidental terminal children.
+	// Otherwise new widgets would become children of the terminal.
 	raw.End()
 	raw.SetHorizontalScrollbar(fltk_bridge.TerminalScrollbarOff)
 	t := &UITerminalView{raw: raw, inputEnabled: true}
@@ -270,7 +259,7 @@ func NewUITerminalView(r *foundation.Rect) *UITerminalView {
 		if t.dispatchContextMenu(fltk_bridge.EventButton()) {
 			return true
 		}
-		return false // preserve Fl_Terminal mouse selection handling
+		return false
 	})
 	raw.SetResizeHandler(func() {
 		raw.FitDisplayColumns()
@@ -313,10 +302,8 @@ func (t *UITerminalView) Feed(data []byte) {
 	}
 }
 
-// ObserveTitleChanged receives valid OSC 0/2 terminal-title metadata while the
-// control sequence itself remains hidden from rendered output. Titles are
-// UTF-8, control-free, and bounded before delivery. The returned unsubscribe
-// function is idempotent.
+// ObserveTitleChanged calls handler when the running program sets the title. The
+// returned function removes the observer.
 func (t *UITerminalView) ObserveTitleChanged(handler func(string)) func() {
 	if t == nil || handler == nil {
 		return func() {}
@@ -343,10 +330,9 @@ func (t *UITerminalView) notifyTitleChanged(title string) {
 	}
 }
 
-// ObserveWorkingDirectoryChanged receives valid OSC 7 file URIs as decoded,
-// absolute paths with the URI host kept separate. Applications must still
-// decide whether that host belongs to their local or remote transport before
-// using the path. The returned unsubscribe function is idempotent.
+// ObserveWorkingDirectoryChanged calls handler with the absolute path reported by
+// the shell. Check Host before using the path. The returned function removes the
+// observer.
 func (t *UITerminalView) ObserveWorkingDirectoryChanged(handler func(WorkingDirectory)) func() {
 	if t == nil || handler == nil {
 		return func() {}
@@ -373,10 +359,8 @@ func (t *UITerminalView) notifyWorkingDirectoryChanged(directory WorkingDirector
 	}
 }
 
-// ObserveBell receives display BEL events without conflating the BEL byte used
-// to terminate an OSC metadata sequence. Applications can use this to surface
-// attention on a session tab while the terminal retains native bell handling.
-// The returned unsubscribe function is idempotent.
+// ObserveBell calls handler when the terminal bell rings. The returned function
+// removes the observer.
 func (t *UITerminalView) ObserveBell(handler func()) func() {
 	if t == nil || handler == nil {
 		return func() {}
@@ -412,14 +396,12 @@ func (t *UITerminalView) Text() string {
 	return t.raw.Text()
 }
 
-// SearchText returns literal case-insensitive matches in the terminal's current
-// retained output, including scrollback.
+// SearchText searches the terminal text including scrollback, ignoring case.
 func (t *UITerminalView) SearchText(query string) []TextMatch {
 	return t.SearchTextWithOptions(query, TextSearchOptions{})
 }
 
-// SearchTextWithOptions searches the terminal's retained output using the
-// requested case-sensitivity policy.
+// SearchTextWithOptions is SearchText with options.
 func (t *UITerminalView) SearchTextWithOptions(query string, options TextSearchOptions) []TextMatch {
 	if t == nil {
 		return nil
@@ -427,10 +409,8 @@ func (t *UITerminalView) SearchTextWithOptions(query string, options TextSearchO
 	return SearchTextWithOptions(t.Text(), query, options)
 }
 
-// ObserveTextChanged registers a lightweight notification for rendered text
-// mutations. It is useful for search/count surfaces that should follow live
-// terminal output without polling. The returned function is idempotent and
-// removes only this observer.
+// ObserveTextChanged calls handler when the terminal text changes. The returned
+// function removes the observer.
 func (t *UITerminalView) ObserveTextChanged(handler func()) func() {
 	if t == nil || handler == nil {
 		return func() {}
@@ -471,9 +451,7 @@ func (t *UITerminalView) ClearHistory() {
 	}
 }
 
-// SelectedText returns the current native terminal selection without modifying
-// either the selection or clipboard. Applications can use it to seed search or
-// other read-only workflows while selection ownership stays in this component.
+// SelectedText returns the selected text.
 func (t *UITerminalView) SelectedText() string {
 	if t == nil || t.raw == nil {
 		return ""
@@ -481,14 +459,12 @@ func (t *UITerminalView) SelectedText() string {
 	return t.raw.SelectedText()
 }
 
-// HasSelection reports whether the native terminal currently has selected
-// text. It does not expose the complete scrollback buffer.
+// HasSelection reports whether text is selected.
 func (t *UITerminalView) HasSelection() bool {
 	return t.SelectedText() != ""
 }
 
-// CopySelection copies only the current native terminal selection. It returns
-// false when there is no selection, allowing menu actions to remain no-ops.
+// CopySelection copies the selected text. It returns false if there is none.
 func (t *UITerminalView) CopySelection() bool {
 	selected := t.SelectedText()
 	if selected == "" {
@@ -498,8 +474,8 @@ func (t *UITerminalView) CopySelection() bool {
 	return true
 }
 
-// CopyAllText copies the terminal's complete rendered text, including
-// scrollback. It returns false when the terminal has no text to copy.
+// CopyAllText copies the terminal text including scrollback. It returns false if
+// there is none.
 func (t *UITerminalView) CopyAllText() bool {
 	if t == nil || t.raw == nil {
 		return false
@@ -512,21 +488,16 @@ func (t *UITerminalView) CopyAllText() bool {
 	return true
 }
 
-// PasteClipboard requests the system clipboard and delivers it through the
-// same OnInput path used by the native Ctrl+Shift+V and Shift+Insert actions.
-// When the attached shell advertises DEC private mode 2004, pasted bytes are
-// bracketed so multiline text remains an editable shell buffer instead of
-// executing line-by-line.
+// PasteClipboard sends the clipboard text to OnInput. It is bracketed if the shell
+// has enabled bracketed paste.
 func (t *UITerminalView) PasteClipboard() {
 	if t != nil && t.raw != nil && t.inputEnabled {
 		t.raw.PasteClipboard()
 	}
 }
 
-// SetInputEnabled controls whether keyboard and paste bytes may reach OnInput.
-// Application shortcuts, selection/copy, and local scrollback navigation remain
-// available while disabled so products can provide a safe read-only session
-// mode without making the terminal unusable.
+// SetInputEnabled sets whether keys and pasted text reach OnInput. Selecting,
+// copying, scrolling and shortcuts keep working.
 func (t *UITerminalView) SetInputEnabled(enabled bool) {
 	if t == nil {
 		return
@@ -611,9 +582,7 @@ func (t *UITerminalView) SetHistoryRows(rows int) {
 	}
 }
 
-// ScrollOffset reports history rows above the live bottom. ScrollToOffset and
-// ScrollByRows provide transport-neutral scrollback navigation for application
-// controls in addition to the built-in Shift+PageUp/PageDown/Home/End keys.
+// ScrollOffset returns the number of rows above the live bottom.
 func (t *UITerminalView) ScrollOffset() int {
 	if t == nil || t.raw == nil {
 		return 0
@@ -641,9 +610,7 @@ func (t *UITerminalView) ScrollToTop() {
 
 func (t *UITerminalView) ScrollToBottom() { t.ScrollToOffset(0) }
 
-// RevealTextMatch scrolls a retained output match near the vertical center of
-// the native viewport. It deliberately does not mutate the user's mouse
-// selection; applications can cycle matches without destroying copied text.
+// RevealTextMatch scrolls a match near the center and keeps the selection.
 func (t *UITerminalView) RevealTextMatch(match TextMatch) {
 	if t == nil || t.raw == nil || match.Line < 0 {
 		return
@@ -680,10 +647,8 @@ func (t *UITerminalView) Size() Size {
 	return Size{Columns: t.raw.DisplayColumns(), Rows: t.raw.DisplayRows()}
 }
 
-// OnShortcut registers an application command that takes priority over PTY/SSH
-// input while this terminal owns focus. This is the terminal counterpart to a
-// window shortcut: consuming controls can handle global search/settings commands
-// without leaking their control bytes to the attached session.
+// OnShortcut runs handler instead of sending the shortcut to OnInput while the
+// terminal has focus.
 func (t *UITerminalView) OnShortcut(shortcut int, handler func()) {
 	if t == nil || shortcut == 0 || handler == nil {
 		return
@@ -697,8 +662,7 @@ func (t *UITerminalView) OnShortcut(shortcut int, handler func()) {
 	t.shortcuts = append(t.shortcuts, terminalShortcut{shortcut: shortcut, handler: handler})
 }
 
-// OnContextMenu registers an application-owned menu request. Right-click is
-// consumed only when a handler exists; ordinary mouse selection remains native.
+// OnContextMenu calls handler on a right click. The application shows the menu.
 func (t *UITerminalView) OnContextMenu(handler func(ContextMenuState)) {
 	if t != nil {
 		t.onContextMenu = handler
@@ -726,9 +690,7 @@ func (t *UITerminalView) dispatchShortcut(matches func(int) bool) bool {
 	return false
 }
 
-// OnInput receives exact terminal bytes for printable/IME text, control keys,
-// navigation keys, and paste commits. Returning ownership to the caller keeps
-// PTY and SSH lifecycle outside the reusable native widget.
+// OnInput calls handler with the bytes to send to the PTY or SSH connection.
 func (t *UITerminalView) OnInput(handler func([]byte)) {
 	if t == nil {
 		return
@@ -815,9 +777,8 @@ func (t *UITerminalView) SetAutomationName(name string) *UITerminalView {
 	return t
 }
 
-// EncodeKey translates native key events into conventional xterm input bytes.
-// Ctrl+C/D/Z remain distinct ETX/EOT/SUB bytes. Clipboard shortcuts are routed
-// by UITerminalView and must never leak control bytes into the PTY.
+// EncodeKey returns the xterm input bytes for a key press. It returns false for
+// clipboard and scrolling shortcuts and for keys without input bytes.
 func EncodeKey(event KeyEvent) ([]byte, bool) {
 	if clipboardActionForKey(event) != terminalClipboardNone || scrollActionForKey(event) != terminalScrollNone {
 		return nil, false

@@ -23,8 +23,7 @@ const (
 
 var automationSegmentUnsafe = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
 
-// Style controls the native tab strip without requiring application-local
-// drawing patches. Zero values retain the platform-neutral defaults.
+// Style sets the look of the tab strip. Zero values keep the defaults.
 type Style struct {
 	BarBackground     uint
 	ContentBackground uint
@@ -35,9 +34,8 @@ type Style struct {
 	MinTabWidth       int
 }
 
-// TabContextMenuState identifies the tab that received a native right-click.
-// ID remains stable across reordering while Index reflects the current strip
-// position at request time. The owner decides which menu and actions apply.
+// TabContextMenuState describes the tab that was right-clicked. ID stays the same
+// when tabs move; Index is the position at the time of the click.
 type TabContextMenuState struct {
 	ID       string
 	Title    string
@@ -46,16 +44,16 @@ type TabContextMenuState struct {
 	Pinned   bool
 }
 
-// TabMoveRequest identifies a native drag reorder without mutating owner state.
-// ID remains stable while From and To describe the strip order at dispatch time.
+// TabMoveRequest describes a requested move. ID stays the same when tabs move; From
+// and To are positions at the time of the request.
 type TabMoveRequest struct {
 	ID   string
 	From int
 	To   int
 }
 
-// TabListItem is an immutable snapshot used by an owner-provided overflow
-// picker. ID remains authoritative if tabs move before an action executes.
+// TabListItem describes a tab in the overflow list. Use ID to find the tab later,
+// because tabs can move.
 type TabListItem struct {
 	ID       string
 	Title    string
@@ -65,8 +63,7 @@ type TabListItem struct {
 	Visible  bool
 }
 
-// UITabView is a native segmented tab container with explicit dynamic-tab
-// lifecycle, stable identity and semantic automation support.
+// UITabView shows one of several views, selected with a strip of tabs.
 type UITabView struct {
 	v            view.UIView
 	raw          *fltk_bridge.Group
@@ -117,7 +114,7 @@ func defaultStyle() Style {
 	}
 }
 
-// NewUITabView creates a native tab container.
+// NewUITabView creates an empty tab view.
 func NewUITabView(r *foundation.Rect) *UITabView {
 	if r == nil {
 		r = &foundation.Rect{X: 0, Y: 0, Width: 400, Height: 300}
@@ -187,7 +184,7 @@ func (tv *UITabView) Raw() *fltk_bridge.Group {
 	return tv.raw
 }
 
-// SetStyle applies semantic native colors and typography to the strip.
+// SetStyle sets the look of the tab strip.
 func (tv *UITabView) SetStyle(style Style) {
 	if tv == nil {
 		return
@@ -255,11 +252,10 @@ func (tv *UITabView) SetAutomationID(id string) *UITabView {
 	return tv
 }
 
-// AddTab preserves the original convenience API and assigns a stable generated id.
+// AddTab adds a tab with a generated ID.
 //
-// The content is resized to the area below the tab bar, and its children
-// scale with it. Create a container with its final frame before adding
-// children to it.
+// The content is resized to the area below the tab bar, and its children scale with
+// it. Create a container with its final frame before adding children to it.
 func (tv *UITabView) AddTab(title string, content view.Viewable) {
 	if tv == nil {
 		return
@@ -267,8 +263,8 @@ func (tv *UITabView) AddTab(title string, content view.Viewable) {
 	tv.AddTabWithID(fmt.Sprintf("tab-%d", len(tv.tabs)+1), title, content)
 }
 
-// AddTabWithID adds a tab with application-stable identity and returns its index.
-// Duplicate ids select and update the existing tab rather than creating ambiguity.
+// AddTabWithID adds a tab and returns its index. If id already exists, that tab
+// gets the title and is selected; its content stays.
 func (tv *UITabView) AddTabWithID(id, title string, content view.Viewable) int {
 	if tv == nil {
 		return -1
@@ -433,9 +429,8 @@ func (tv *UITabView) IndexOfID(id string) int {
 	return -1
 }
 
-// MoveTab reorders a tab while preserving the active tab's stable identity,
-// content ownership, close behavior, and automation IDs. Reordering does not
-// emit OnTabChanged because the selected tab itself does not change.
+// MoveTab moves a tab and keeps the selection. It returns false if the move is
+// invalid, changes nothing or crosses the pinned tabs. OnTabChanged is not called.
 func (tv *UITabView) MoveTab(from, to int) bool {
 	if tv == nil || from < 0 || from >= len(tv.tabs) || to < 0 || to >= len(tv.tabs) || from == to {
 		return false
@@ -447,17 +442,16 @@ func (tv *UITabView) MoveTab(from, to int) bool {
 	return true
 }
 
-// OnTabMoveRequested installs the owner callback for native tab dragging.
-// The owner remains responsible for moving its domain model and then applying
-// the same move through MoveTab so product and toolkit order stay atomic.
+// OnTabMoveRequested calls cb when the user drags a tab. The tab does not move until
+// the application calls MoveTab.
 func (tv *UITabView) OnTabMoveRequested(cb func(request TabMoveRequest)) {
 	if tv != nil {
 		tv.onTabMoveRequested = cb
 	}
 }
 
-// RequestTabMove dispatches the native drag contract without changing order.
-// Invalid, no-op, and pinned-partition-crossing moves fail closed.
+// RequestTabMove requests a move as a drag would. It returns false if MoveTab would
+// refuse the move or there is no handler.
 func (tv *UITabView) RequestTabMove(from, to int) bool {
 	if tv == nil || tv.onTabMoveRequested == nil || from < 0 || from >= len(tv.tabs) || to < 0 || to >= len(tv.tabs) || from == to {
 		return false
@@ -505,8 +499,8 @@ func (tv *UITabView) SetTabTitle(index int, title string) bool {
 	return true
 }
 
-// RemoveTab removes native and semantic ownership, then selects the nearest
-// remaining tab. Removing a tab before the active one preserves active identity.
+// RemoveTab removes a tab. If it was selected, the nearest remaining tab is
+// selected.
 func (tv *UITabView) RemoveTab(index int) bool {
 	if tv == nil || index < 0 || index >= len(tv.tabs) {
 		return false
@@ -703,8 +697,8 @@ func (tv *UITabView) isTabVisible(index int) bool {
 		(index < tv.visiblePinnedCount || (index >= tv.visibleStart && index < tv.visibleEnd))
 }
 
-// VisibleRange reports the half-open range of scrollable native tab labels
-// displayed and whether overflow navigation is active.
+// VisibleRange returns the half-open range of scrollable tabs that are visible, and
+// whether some tabs do not fit.
 func (tv *UITabView) VisibleRange() (start, end int, overflow bool) {
 	if tv == nil || len(tv.tabs) == 0 {
 		return 0, 0, false
@@ -741,9 +735,7 @@ func (tv *UITabView) scrollVisibleTabs(delta int) {
 	tv.raw.Redraw()
 }
 
-// Resize updates the native container and every owned tab/content viewport.
-// Callers should prefer this over resizing Raw directly so overflow geometry is
-// recomputed deterministically.
+// Resize moves and resizes the tab view. Use it instead of resizing Raw.
 func (tv *UITabView) Resize(x, y, width, height int) {
 	if tv == nil || tv.raw == nil {
 		return
@@ -774,15 +766,14 @@ func (tv *UITabView) SelectTab(index int) {
 	tv.selectTab(index, true)
 }
 
-// SelectNext activates the next tab, wrapping from the final tab to the first.
-// It reports whether the active tab changed so callers can preserve ordinary key
-// behavior when fewer than two tabs exist.
+// SelectNext selects the next tab, wrapping to the first. It returns false if the
+// selection did not change.
 func (tv *UITabView) SelectNext() bool {
 	return tv.selectAdjacent(1)
 }
 
-// SelectPrevious activates the previous tab, wrapping from the first tab to the
-// final tab.
+// SelectPrevious selects the previous tab, wrapping to the last. It returns false if
+// the selection did not change.
 func (tv *UITabView) SelectPrevious() bool {
 	return tv.selectAdjacent(-1)
 }
@@ -869,18 +860,16 @@ func (tv *UITabView) OnTabChanged(cb func(index int)) {
 	}
 }
 
-// OnTabListRequested installs an owner callback for the overflow list button.
-// The component supplies ordered stable identities while the product owns menu
-// wording, policy, and lifecycle.
+// OnTabListRequested calls cb when the overflow list button is pressed. The
+// application shows the list.
 func (tv *UITabView) OnTabListRequested(cb func(items []TabListItem)) {
 	if tv != nil {
 		tv.onTabListRequested = cb
 	}
 }
 
-// RequestTabList dispatches a complete current snapshot only while the strip
-// is overflowing. This is also the semantic automation path for the list
-// button; callbacks should resolve ID again when an item is eventually chosen.
+// RequestTabList requests the list as the overflow button would. It returns false if
+// all tabs fit or there is no handler.
 func (tv *UITabView) RequestTabList() bool {
 	if tv == nil || tv.onTabListRequested == nil {
 		return false
@@ -904,9 +893,8 @@ func (tv *UITabView) RequestTabList() bool {
 	return true
 }
 
-// SetTabsClosable shows or hides a native close affordance on every tab. A
-// close click only requests closure; the owner remains responsible for applying
-// running-session, unsaved-draft, or other domain-specific veto policies.
+// SetTabsClosable shows or hides a close button on every tab. The button only calls
+// OnTabCloseRequested; the application removes the tab.
 func (tv *UITabView) SetTabsClosable(closable bool) {
 	if tv == nil || tv.tabsClosable == closable {
 		return
@@ -916,10 +904,7 @@ func (tv *UITabView) SetTabsClosable(closable bool) {
 	tv.raw.Redraw()
 }
 
-// SetTabClosable applies an owner policy to one tab without changing the
-// tab-list-wide close mode. The policy is owned by the stable tab item, so it
-// follows that item across reordering. This is useful for pinned, protected, or
-// otherwise non-dismissible tabs while their peers remain closable.
+// SetTabClosable sets whether one tab can be closed. The setting moves with the tab.
 func (tv *UITabView) SetTabClosable(index int, closable bool) bool {
 	if tv == nil || index < 0 || index >= len(tv.tabs) {
 		return false
@@ -935,8 +920,8 @@ func (tv *UITabView) SetTabClosable(index int, closable bool) bool {
 	return true
 }
 
-// TabClosable reports the per-tab owner policy. Global SetTabsClosable(false)
-// can still hide every close affordance without discarding these policies.
+// TabClosable returns the setting of SetTabClosable. SetTabsClosable(false) hides
+// the button even if it is true.
 func (tv *UITabView) TabClosable(index int) bool {
 	return tv != nil && index >= 0 && index < len(tv.tabs) && tv.tabs[index].closable
 }
@@ -945,11 +930,8 @@ func (tv *UITabView) tabClosableItem(item *tabItem) bool {
 	return tv != nil && tv.tabsClosable && item != nil && item.closable && !item.pinned
 }
 
-// SetTabPinned moves a tab into or out of the contiguous leading pinned
-// partition. The returned index is the tab's new position. Stable identity,
-// selection, content, callbacks, and per-tab close policy move with the item.
-// Pinned tabs never expose the native close affordance, while unpinning restores
-// the owner's existing per-tab close policy.
+// SetTabPinned moves a tab into or out of the pinned tabs at the start and returns
+// its new index. Pinned tabs have no close button.
 func (tv *UITabView) SetTabPinned(index int, pinned bool) (int, bool) {
 	if tv == nil || index < 0 || index >= len(tv.tabs) {
 		return -1, false
@@ -978,13 +960,12 @@ func (tv *UITabView) SetTabPinned(index int, pinned bool) (int, bool) {
 	return tv.indexOfItem(item), true
 }
 
-// TabPinned reports whether the stable tab item at index belongs to the pinned
-// partition.
+// TabPinned reports whether the tab at index is pinned.
 func (tv *UITabView) TabPinned(index int) bool {
 	return tv != nil && index >= 0 && index < len(tv.tabs) && tv.tabs[index].pinned
 }
 
-// PinnedCount returns the size of the contiguous leading pinned partition.
+// PinnedCount returns the number of pinned tabs.
 func (tv *UITabView) PinnedCount() int {
 	if tv == nil {
 		return 0
@@ -999,18 +980,16 @@ func (tv *UITabView) PinnedCount() int {
 	return count
 }
 
-// OnTabCloseRequested receives the tab's current index when its close
-// affordance is activated. The index is resolved at click time after removals,
-// so callbacks never retain stale positional identity.
+// OnTabCloseRequested calls cb with the current index of a tab when its close button
+// is pressed.
 func (tv *UITabView) OnTabCloseRequested(cb func(index int)) {
 	if tv != nil {
 		tv.onTabCloseRequested = cb
 	}
 }
 
-// RequestTabClose dispatches the same owner-controlled request used by the
-// native close affordance and middle-click gesture. Global, per-tab, and pinned
-// close policies are checked before the owner callback runs.
+// RequestTabClose requests closing a tab as its close button would. It returns false
+// if the tab cannot be closed or there is no handler.
 func (tv *UITabView) RequestTabClose(index int) bool {
 	if tv == nil || tv.onTabCloseRequested == nil || index < 0 || index >= len(tv.tabs) || !tv.tabClosableItem(tv.tabs[index]) {
 		return false
@@ -1026,17 +1005,15 @@ func (tv *UITabView) requestTabCloseItem(item *tabItem) bool {
 	return tv.RequestTabClose(tv.indexOfItem(item))
 }
 
-// OnTabContextMenuRequested installs an owner callback for native right-clicks
-// on tab labels. The component reports identity and selection state but does not
-// select the tab or construct an application-specific menu.
+// OnTabContextMenuRequested calls cb when a tab is right-clicked. The click does not
+// select the tab. The application shows the menu.
 func (tv *UITabView) OnTabContextMenuRequested(cb func(state TabContextMenuState)) {
 	if tv != nil {
 		tv.onTabContextMenu = cb
 	}
 }
 
-// RequestTabContextMenu dispatches the same owner request used by native
-// right-click handling. It is also suitable for semantic GUI automation.
+// RequestTabContextMenu requests the context menu as a right click would.
 func (tv *UITabView) RequestTabContextMenu(index int) bool {
 	if tv == nil || tv.onTabContextMenu == nil || index < 0 || index >= len(tv.tabs) {
 		return false

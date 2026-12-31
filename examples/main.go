@@ -292,8 +292,7 @@ func main() {
 		if addr == "" {
 			addr = "127.0.0.1:8765"
 		}
-		// FLTK requires Fl::lock() before background goroutines can safely wake
-		// the UI event loop through Fl::awake().
+		// Lock must be called before other goroutines can wake the UI.
 		fltk_bridge.Lock()
 		srv, err := automation.StartDebugServer(automation.Config{Addr: addr})
 		if err != nil {

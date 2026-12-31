@@ -6,8 +6,8 @@ package fltk_bridge
 */
 import "C"
 
-// InstallFlatBoxes replaces the standard raised, sunken and round box types
-// with flat rounded ones for the whole process. The drawing stays in C++.
+// InstallFlatBoxes replaces the standard raised, sunken and round box types with
+// flat rounded ones for the whole process.
 func InstallFlatBoxes(radius int, border Color) {
 	C.go_fltk_flat_boxes_install(C.int(radius), C.uint(border))
 }

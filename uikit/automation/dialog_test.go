@@ -15,8 +15,6 @@ import (
 
 func TestMain(m *testing.M) { guitest.Main(m) }
 
-// A click that opens a dialog blocks. A client must still be able to see the
-// dialog and answer it.
 func TestDialogOpenedByClickCanBeAnswered(t *testing.T) { guitest.Run(t, testDialog) }
 
 func testDialog(t *testing.T) {

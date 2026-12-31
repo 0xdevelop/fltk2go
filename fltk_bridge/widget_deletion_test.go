@@ -27,8 +27,7 @@ func testWidgetDestroyed(name string, w Widget, t *testing.T) {
 }
 
 func testGlobalMapsEmpty(t *testing.T) {
-	// actually in our tests we do not destroy the main windows, so the callback map should
-	// contain their deletion handlers.
+	// The main window is not destroyed, so its deletion handler remains.
 	if globalCallbackMap.size() != 1 {
 		t.Errorf("Global callback map is not empty: %d", globalCallbackMap.size())
 	}
@@ -160,7 +159,6 @@ func testPanicWhenAccessingChildOfWidgetDeletedViaParent(t *testing.T) {
 	Run()
 }
 
-// TableRow uses custom cleanup procedure
 func TestDestroyingTableRow(t *testing.T) { guitest.Run(t, testDestroyingTableRow) }
 
 func testDestroyingTableRow(t *testing.T) {
@@ -195,7 +193,6 @@ func testDestroyingTableRow(t *testing.T) {
 	Run()
 }
 
-// MenuBar uses custom cleanup procedure and may have to clear many callbacks
 func TestDestroyingMenu(t *testing.T) { guitest.Run(t, testDestroyingMenu) }
 
 func testDestroyingMenu(t *testing.T) {
@@ -231,7 +228,6 @@ func testDestroyingMenu(t *testing.T) {
 	Run()
 }
 
-// InputChoice have child widgets which may have assigned its own callbacks
 func TestDestroyingInputChoice(t *testing.T) { guitest.Run(t, testDestroyingInputChoice) }
 
 func testDestroyingInputChoice(t *testing.T) {

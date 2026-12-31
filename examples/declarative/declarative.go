@@ -9,7 +9,6 @@ import (
 )
 
 // screen implements the handlers named in ui/settings.ts.
-// A handler that is missing or has the wrong parameters does not compile.
 type screen struct {
 	*ui.Settings
 	unit string

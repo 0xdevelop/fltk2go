@@ -11,7 +11,7 @@ type TreeDataSource interface {
 	RootNode() string
 	// Children 返回指定 path 下的所有子节点相对名称列表
 	Children(path string) []string
-	// HasChildren 判断指定 path 是否有子节点，用于懒加载展示折叠图标
+	// HasChildren 判断指定 path 是否有子节点，有则显示展开图标
 	HasChildren(path string) bool
 }
 
@@ -35,7 +35,6 @@ func NewUITreeView(r *foundation.Rect) *UITreeView {
 	tv := &UITreeView{raw: t}
 	tv.v.BindRaw(t)
 
-	// 绑定回调，处理懒加载与选中事件
 	t.SetCallback(func() { tv.handleTreeCallback() })
 
 	return tv
@@ -68,7 +67,6 @@ func (tv *UITreeView) loadChildren(path string) {
 		childFullPath := path + "/" + child
 
 		tv.raw.Add(childFullPath)
-		// 懒加载：如果有子节点，添加一个 dummy 节点以显示展开图标
 		if tv.dataSource.HasChildren(childFullPath) {
 			tv.raw.Add(childFullPath + "/(loading...)")
 		}
@@ -94,9 +92,7 @@ func (tv *UITreeView) handleTreeCallback() {
 			tv.onItemSelected(path)
 		}
 	case fltk_bridge.TreeReasonOpened:
-		// 懒加载处理
 		if tv.dataSource != nil {
-			// 清理占位的 loading 节点
 			tv.raw.ClearChildren(item)
 			tv.loadChildren(path)
 		}

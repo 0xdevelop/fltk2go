@@ -28,7 +28,6 @@ extern "C" {
   extern int go_fltk_Widget_set_resize_handler(Fl_Widget* w, uintptr_t id);
   extern int go_fltk_Widget_set_pre_resize_handler(Fl_Widget* w, uintptr_t id);
   extern int go_fltk_Widget_set_draw_handler(Fl_Widget *w, uintptr_t id);
-  extern void go_fltk_Widget_draw(Fl_Widget *w);
   // calls draw() on the widget ignoring potentially specified draw handlers.  
   extern void go_fltk_Widget_basedraw(Fl_Widget* w);
   extern int go_fltk_Widget_add_deletion_handler(Fl_Widget* w, uintptr_t id);

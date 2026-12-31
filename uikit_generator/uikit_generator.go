@@ -1,12 +1,5 @@
 // Package uikit_generator 把界面声明文档翻译成调用 uikit 的 Go 源码。
-//
-// 支持哪些控件、属性和事件，全部由 uikit_catalog 决定，本包不按控件写分支。
-//
-// 翻译只发生在构建期。生成的代码与手写的 uikit 调用没有区别：没有解释器，
-// 没有中间层，也没有反射。
-//
-// 声明里的数字是 float64，FLTK 收整数，转换只在写出调用的那一行发生，
-// 取整固定四舍五入，避免半像素差异表现成"莫名其妙少一像素"。
+// 支持的控件、属性和事件由 uikit_catalog 决定，坐标四舍五入成整数。
 package uikit_generator
 
 import (
@@ -256,7 +249,7 @@ func buildWidget(control uikit_catalog.Control, node uikit_declaration.Node) (wi
 	return w, nil
 }
 
-// decodeProps 按目录核对属性。目录里没有的属性必须报错，不能悄悄忽略。
+// decodeProps 按目录核对属性，目录里没有的属性会报错。
 func decodeProps(control uikit_catalog.Control, raw json.RawMessage) (map[string]json.RawMessage, error) {
 	var props map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &props); err != nil {
@@ -496,7 +489,7 @@ func renderColor(rgb uint32) string {
 	return fmt.Sprintf("uint(0x%06X00)", rgb&0xFFFFFF)
 }
 
-// roundToInt 四舍五入，不用 Go 默认的截断。
+// roundToInt 四舍五入成整数。
 func roundToInt(v float64) int {
 	if v < 0 {
 		return -int(-v + 0.5)

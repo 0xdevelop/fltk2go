@@ -17,13 +17,11 @@ const (
 )
 
 var (
-	// currentLang 当前使用的语言
-	currentLang Language
-	// langDetected 是否已检测过语言
+	currentLang  Language
 	langDetected bool
 )
 
-// DetectLanguage 检测本地系统语言
+// DetectLanguage 按环境变量检测系统语言，结果会缓存。
 func DetectLanguage() Language {
 	if langDetected {
 		return currentLang
@@ -31,10 +29,8 @@ func DetectLanguage() Language {
 
 	var lang Language = LangEnglish
 
-	// 根据不同操作系统检测语言
 	switch runtime.GOOS {
 	case "windows":
-		// Windows 系统通过环境变量检测
 		langID := os.Getenv("LANG")
 		if langID == "" {
 			langID = os.Getenv("LC_ALL")
@@ -49,13 +45,11 @@ func DetectLanguage() Language {
 			lang = LangChinese
 		}
 	case "darwin":
-		// macOS 系统通过环境变量检测
 		langID := os.Getenv("LANG")
 		if strings.HasPrefix(langID, "zh") {
 			lang = LangChinese
 		}
 	case "linux":
-		// Linux 系统通过环境变量检测
 		langID := os.Getenv("LANG")
 		if strings.HasPrefix(langID, "zh") {
 			lang = LangChinese

@@ -7,10 +7,8 @@ import (
 
 // Input 输入框组件
 type Input struct {
-	// 底层FLTK输入框
 	raw fltk_bridge.Widget
 
-	// 基础视图
 	v view.UIView
 
 	onChange func()
@@ -18,8 +16,7 @@ type Input struct {
 	onNavigation func(NavigationAction) bool
 }
 
-// NavigationAction identifies list-navigation commands commonly owned by a
-// search or launcher input. Ordinary editing keys remain with the native input.
+// NavigationAction is a list navigation command passed to OnNavigation.
 type NavigationAction int
 
 const (
@@ -76,7 +73,6 @@ func NewWithType(x, y, width, height int, placeholder string, inputType InputTyp
 
 	in.SetPlaceholder(placeholder)
 
-	// 绑定底层widget到view
 	in.v.BindRaw(input)
 	in.v.SetAutomationRole("textbox").SetAutomationName(placeholder)
 	secure := inputType == SecretInput
@@ -90,9 +86,7 @@ func NewWithType(x, y, width, height int, placeholder string, inputType InputTyp
 		}
 		return nil
 	}, func() (string, bool) {
-		// Automation may write credentials for an end-to-end login test, but
-		// snapshots must never serialize them. Callers that own the widget can
-		// still read Text() explicitly on the GUI thread.
+		// Snapshots must never contain credentials.
 		if secure {
 			return "", false
 		}
@@ -167,8 +161,7 @@ func (in *Input) SetTextColor(color uint) {
 	}
 }
 
-// SetCursorColor styles the native insertion caret independently from text and
-// background colors so dark and high-contrast input themes remain usable.
+// SetCursorColor sets the color of the insertion caret.
 func (in *Input) SetCursorColor(color uint) {
 	if in != nil && in.raw != nil {
 		if widget, ok := in.raw.(interface{ SetCursorColor(col fltk_bridge.Color) }); ok {
@@ -221,13 +214,9 @@ func (in *Input) OnChange(callback func()) {
 	}
 }
 
-// OnNavigation routes Enter, Down, Up, PageDown, PageUp, Ctrl+Home, Ctrl+End,
-// Escape, F1, F3 and Shift+F3 through one native-input callback. Plain Home and
-// End remain native caret commands. F1 lets a focused search field request
-// contextual help.
-// F3 follows the conventional find-again direction: next without Shift and
-// previous with Shift. Return true when the owner handled the command, or false
-// to let the underlying input retain its normal behavior.
+// OnNavigation calls callback for Enter, Down, Up, PageDown, PageUp, Ctrl+Home,
+// Ctrl+End, Escape, F1, F3 (next) and Shift+F3 (previous). Return true if the
+// command was handled, or false to keep the normal behavior of the input.
 func (in *Input) OnNavigation(callback func(NavigationAction) bool) {
 	if in == nil {
 		return

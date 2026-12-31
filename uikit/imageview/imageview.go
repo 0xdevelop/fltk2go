@@ -58,8 +58,6 @@ func (iv *UIImageView) updateImage() {
 
 	w, h := iv.raw.W(), iv.raw.H()
 
-	// fltk_bridge 的 Image Scale 会在原图上操作
-	// 按照 ContentMode 进行缩放
 	switch iv.contentMode {
 	case ScaleAspectFit:
 		if scalable, ok := iv.image.(interface {
@@ -74,15 +72,12 @@ func (iv *UIImageView) updateImage() {
 			scalable.Scale(w, h, false, true)
 		}
 	case ScaleAspectFill:
-		// AspectFill：取较大边比例。FLTK的 Scale 如果 prop=true, expand=true 会尽量 fit。
-		// 没有直接的 AspectFill 支持，我们这里用 AspectFit 代替或强制 ScaleToFill
 		if scalable, ok := iv.image.(interface {
 			Scale(w, h int, prop bool, expand bool)
 		}); ok {
 			scalable.Scale(w, h, true, true)
 		}
 	case Center:
-		// 不做缩放
 	}
 
 	iv.raw.SetImage(iv.image)

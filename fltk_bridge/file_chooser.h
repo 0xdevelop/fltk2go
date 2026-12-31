@@ -46,7 +46,6 @@ extern "C" {
   extern int go_fltk_NativeFileChooser_count(const Fl_Native_File_Chooser* fileChooser);
   extern const char* go_fltk_NativeFileChooser_directory(const Fl_Native_File_Chooser* fileChooser);
   extern void go_fltk_NativeFileChooser_set_directory(Fl_Native_File_Chooser* fileChooser, const char* directory);
-  extern const char* go_fltk_NativeFileChooser_filename(const Fl_Native_File_Chooser* fileChooser);
   extern const char* go_fltk_NativeFileChooser_nth_filename(const Fl_Native_File_Chooser* fileChooser, int n);
   extern const char* go_fltk_NativeFileChooser_filter(const Fl_Native_File_Chooser* fileChooser);
   extern void go_fltk_NativeFileChooser_set_filter(Fl_Native_File_Chooser* fileChooser, const char* filter);

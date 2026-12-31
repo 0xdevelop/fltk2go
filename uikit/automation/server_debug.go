@@ -35,9 +35,8 @@ type Server struct {
 type Config struct {
 	Addr string
 
-	// DirectActions runs automation handlers on the HTTP goroutine. It is intended
-	// for unit tests that do not have an FLTK event loop. Production debug sessions
-	// should leave this false so actions are dispatched through Fl::awake().
+	// DirectActions runs actions on the HTTP goroutine instead of the UI thread. Use
+	// it only in tests without an event loop.
 	DirectActions bool
 
 	// ActionTimeout bounds UI-thread dispatch. Defaults to 2 seconds.
@@ -229,8 +228,7 @@ func (s *Server) handleSetText(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, ActionResponse{OK: true})
 }
 
-// handleScreenshot renders one control, or the whole window that contains it
-// when window=true. The UI thread only captures; encoding runs here.
+// handleScreenshot renders one control, or its whole window when window=true.
 func (s *Server) handleScreenshot(w http.ResponseWriter, r *http.Request) {
 	if !allowMethod(w, r, http.MethodGet) {
 		return

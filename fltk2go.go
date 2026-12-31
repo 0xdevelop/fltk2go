@@ -14,15 +14,12 @@ func Run() int {
 	return fltk_bridge.Run()
 }
 
-// RunUntilQuit runs the event loop until Quit or FLTK reports that the
-// program should quit. Unlike Run, hiding or closing the last window does
-// not end the loop. Applications that never call RunUntilQuit keep the
-// existing Run behavior.
+// RunUntilQuit runs the event loop until Quit is called or the system asks the
+// program to quit. Unlike Run, it keeps running after the last window is hidden
+// or closed. A Quit issued before the loop starts is kept. It can be called
+// again after it returns.
 //
-// On macOS, FLTK sets program_should_quit only after a system quit has
-// closed every window. RunUntilQuit returns when that flag is set. A Quit
-// issued before the loop starts is kept. The quit request is consumed when
-// the loop returns so a later call can run again.
+// On macOS, a system quit ends the loop only after every window has closed.
 func RunUntilQuit() int {
 	for {
 		if quitRequested.Swap(false) {
@@ -37,9 +34,8 @@ func RunUntilQuit() int {
 	}
 }
 
-// Quit asks RunUntilQuit to return. It does not exit the process.
-// The flag is atomic so Quit may be called from another goroutine.
-// The wake only interrupts the FLTK wait; it does not carry the flag.
+// Quit asks RunUntilQuit to return. It does not exit the process and may be
+// called from any goroutine.
 func Quit() {
 	quitRequested.Store(true)
 	fltk_bridge.AwakeNullMessage()
@@ -61,22 +57,12 @@ func Unlock() {
 	fltk_bridge.Unlock()
 }
 
-// FltkVersion [☑]Option
-/*
-	en: Get `fltk` binding version;
-	zh-CN: 获取绑定的`fltk`版本;
-	@return [☑]string en: version string;zh-CN: 版本字符串;
-*/
+// FltkVersion returns the version of the bundled FLTK library.
 func FltkVersion() string {
 	return config.FLTKPreBuildVersion
 }
 
-// Version [☑]Option
-/*
-	en: Get `fltk_go` version;
-	zh-CN: 获取`fltk_go`版本;
-	@return [☑]string en: version string;zh-CN: 版本字符串;
-*/
+// Version returns the version of fltk2go.
 func Version() string {
 	return config.ProjectVersion
 }

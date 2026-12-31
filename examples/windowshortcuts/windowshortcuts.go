@@ -76,7 +76,6 @@ func BuildView(parent *view.UIView) *View {
 	terminal.OnInput(func(data []byte) {
 		status.SetText("Unexpected terminal input: " + string(data))
 	})
-	// 嵌入聚合入口时没有 UIWindow，由父视图接收未被焦点控件处理的快捷键。
 	parent.On(fltk_bridge.SHORTCUT, func(fltk_bridge.Event) bool {
 		if !fltk_bridge.TestShortcut(SearchShortcut) {
 			return false

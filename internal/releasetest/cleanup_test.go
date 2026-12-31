@@ -153,7 +153,6 @@ func TestChangelogFromRemoteLatest(t *testing.T) {
 	f := newFixture(t)
 	released := f.commitFile("a", "already released")
 	f.git("push", "-q", "origin", "main")
-	// Only the remote knows the new latest.
 	for _, tag := range []string{"v0.0.2", "latest"} {
 		f.git("--git-dir", f.origin, "update-ref", "refs/tags/"+tag, released)
 	}
@@ -325,7 +324,6 @@ func TestCleanupDropsOnlyStaleDrafts(t *testing.T) {
 	if out, err := f.workflow("cleanup", "full"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	// keep=2 still rotates v0.0.1 out.
 	f.wantLog("delete 1", "delete 11", "delete 12", "delete 13")
 	if tags := f.git("--git-dir", f.origin, "tag"); tags != "latest\nv0.0.2\nv0.0.4" {
 		t.Fatal(tags)

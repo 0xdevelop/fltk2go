@@ -22,10 +22,8 @@ func ChoiceDialog(message string, options ...string) int {
 	return choiceDialog("", message, options...)
 }
 
-// TitledChoiceDialog presents a native modal choice with an explicit window
-// title. Security and destructive confirmations should prefer this over the
-// legacy title-less ChoiceDialog so window managers and assistive tools expose
-// the purpose of the prompt.
+// TitledChoiceDialog is ChoiceDialog with a window title. Prefer it for security
+// and destructive confirmations. It panics unless there are one to three options.
 func TitledChoiceDialog(title, message string, options ...string) int {
 	return choiceDialog(title, message, options...)
 }

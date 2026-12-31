@@ -1,10 +1,5 @@
-// Package uikit_declaration 定义界面声明文档的结构。
-//
-// 声明文档是 TS 侧与 Go 生成器之间唯一的契约：TS 在构建期执行后产出该文档，
-// Go 生成器读取它并生成调用 uikit 的源码。运行期不存在这份文档，也不存在 TS。
-//
-// 数字一律是 float64，与 TS 的 number 同一语义；转成 FLTK 需要的整数只发生在
-// 生成器写出调用那一行，取整方式固定为四舍五入。
+// Package uikit_declaration 定义界面声明文档的结构。TypeScript 声明在构建期产出该文档，
+// uikit_generator 读取它并生成 Go 源码。数字一律是 float64，生成时四舍五入成整数。
 package uikit_declaration
 
 import (

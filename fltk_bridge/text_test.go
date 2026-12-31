@@ -36,7 +36,7 @@ func testPanicWhenTestBufferIsMissing(t *testing.T) {
 		}
 		textEditor.Destroy()
 		Unlock()
-		// clean up after outselves as other tests check if this map is empty
+		// Other tests expect this map to be empty.
 		globalCallbackMap.clear()
 	}()
 	textEditor.SetEventHandler(func(event Event) bool {

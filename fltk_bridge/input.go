@@ -51,8 +51,7 @@ func (i *Input) Mark() int {
 	return int(C.go_fltk_Input_mark((*C.Fl_Input)(i.ptr())))
 }
 
-// TextFont returns the font used to draw editable text. This is distinct from
-// Widget.LabelFont, which styles only the external FLTK label.
+// TextFont returns the font of the editable text, not of the label.
 func (i *Input) TextFont() Font {
 	return Font(C.go_fltk_Input_textfont((*C.Fl_Input)(i.ptr())))
 }

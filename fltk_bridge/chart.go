@@ -8,13 +8,13 @@ import "C"
 import "unsafe"
 
 const (
-	BAR_CHART        = iota /* Bar Chart variant */
-	HORBAR_CHART     = iota /* Horizontal Bar Chart variant */
-	LINE_CHART       = iota /* Line Chart variant */
-	FILLED_CHART     = iota /* Fill Line Chart variant */
-	SPIKE_CHART      = iota /* Spike Chart variant */
-	PIE_CHART        = iota /* Pie Chart variant */
-	SPECIALPIE_CHART = iota /* Special Pie Chart variant */
+	BAR_CHART        = iota
+	HORBAR_CHART     = iota
+	LINE_CHART       = iota
+	FILLED_CHART     = iota
+	SPIKE_CHART      = iota
+	PIE_CHART        = iota
+	SPECIALPIE_CHART = iota
 )
 
 type Chart struct {
@@ -31,8 +31,8 @@ func (c *Chart) Clear() {
 	C.go_fltk_Chart_clear((*C.Fl_Chart)(c.ptr()))
 }
 
-// Add the data value val with optional label text and color col to the chart.
-// When color not needed just pass zero
+// Add appends a value with an optional label. Pass zero for col if no color is
+// needed.
 func (c *Chart) Add(val float64, col Color, text ...string) {
 	labelStr := cStringOpt(text)
 	defer C.free(unsafe.Pointer(labelStr))
@@ -40,9 +40,7 @@ func (c *Chart) Add(val float64, col Color, text ...string) {
 	C.go_fltk_Chart_add((*C.Fl_Chart)(c.ptr()), C.double(val), labelStr, C.uint(col))
 }
 
-// Insert inserts a data value val at the given position ind.
-//
-// Position 1 is the first data value.
+// Insert inserts a value at index. Position 1 is the first value.
 func (c *Chart) Insert(index int, val float64, col Color, text ...string) {
 	labelStr := cStringOpt(text)
 	defer C.free(unsafe.Pointer(labelStr))
@@ -50,9 +48,7 @@ func (c *Chart) Insert(index int, val float64, col Color, text ...string) {
 	C.go_fltk_Chart_insert((*C.Fl_Chart)(c.ptr()), C.int(index), C.double(val), labelStr, C.uint(col))
 }
 
-// Replace replace a data value val at the given position index.
-//
-// Position 1 is the first data value.
+// Replace replaces the value at index. Position 1 is the first value.
 func (c *Chart) Replace(index int, val float64, col Color, text ...string) {
 	labelStr := cStringOpt(text)
 	defer C.free(unsafe.Pointer(labelStr))
@@ -87,9 +83,7 @@ func (c *Chart) MaxSize() int {
 	return int(C.go_fltk_Chart_maxsize((*C.Fl_Chart)(c.ptr())))
 }
 
-// SetMaxSize sets the maximum number of data values for a chart.
-//
-// If you do not call this method then the chart will be allowed to grow to any size depending on available memory.
+// SetMaxSize sets the maximum number of data values. By default there is no limit.
 func (c *Chart) SetMaxSize(m int) {
 	C.go_fltk_Chart_set_maxsize((*C.Fl_Chart)(c.ptr()), C.int(m))
 }
@@ -109,7 +103,7 @@ func (c *Chart) TextSize() int {
 	return int(C.go_fltk_Chart_textsize((*C.Fl_Chart)(c.ptr())))
 }
 
-// SetTextSize sets the chart's text font to size.
+// SetTextSize sets the chart's text size.
 func (c *Chart) SetTextSize(size int) {
 	C.go_fltk_Chart_set_textsize((*C.Fl_Chart)(c.ptr()), C.int(size))
 }

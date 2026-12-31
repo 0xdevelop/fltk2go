@@ -11,8 +11,6 @@ import (
 	"unicode"
 )
 
-// 目录声称的每个 Go 符号都必须真实存在且签名对得上。
-// uikit 改了签名而目录没跟上，这个测试当场失败——这是防止两侧漂移的唯一机制。
 func TestCatalogMatchesUIKitSource(t *testing.T) {
 	for _, control := range Controls {
 		t.Run(control.Kind, func(t *testing.T) {
@@ -49,10 +47,7 @@ func TestCatalogMatchesUIKitSource(t *testing.T) {
 	}
 }
 
-// 控件名会直接变成 TS 侧的函数名，撞上保留字就无法生成合法 TS。
-// 这条挡住的是真实踩过的坑：switch 是保留字，改成了 toggle。
 func TestKindsAreUsableAsTypeScriptFunctionNames(t *testing.T) {
-	// ECMAScript 保留字，加上模块作用域里同样不能用的几个。
 	reserved := map[string]struct{}{}
 	for _, word := range strings.Fields(`break case catch class const continue debugger default delete do
 		else enum export extends false finally for function if import in instanceof new null return super
@@ -85,8 +80,6 @@ func TestKindsAreUnique(t *testing.T) {
 	}
 }
 
-// 构造函数的每个参数要么取自某个属性，要么是矩形，要么是字面量；
-// 取自属性时那个属性必须在 Props 里存在，否则 TS 侧写了也没处放。
 func TestConstructorArgsResolveToDeclaredProps(t *testing.T) {
 	for _, control := range Controls {
 		for _, arg := range control.Constructor.Args {
@@ -188,7 +181,6 @@ func expectedConstructorParams(control Control) []string {
 		case arg.RectFields:
 			want = append(want, "int", "int", "int", "int")
 		case arg.Literal != "":
-			// 字面量参数的类型不做断言：它是控件自己的枚举，写错会在生成代码编译时暴露。
 			want = append(want, "")
 		default:
 			want = append(want, arg.Type.GoType())
@@ -249,8 +241,7 @@ func equalTypes(got, want []string) bool {
 	return true
 }
 
-// normalizeType 去掉空格差异；函数类型还要去掉参数名，
-// 因为 func(index int, option string) 与 func(int, string) 是同一个类型。
+// normalizeType 去掉空格和函数类型的参数名。
 func normalizeType(t string) string {
 	t = strings.Join(strings.Fields(t), " ")
 

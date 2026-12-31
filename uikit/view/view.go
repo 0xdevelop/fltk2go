@@ -2,21 +2,18 @@ package view
 
 import "github.com/0xdevelop/fltk2go/fltk_bridge"
 
-// Container：任何能容纳子控件的对象（Window/Group）
-// 你 fltk_bridge.Window 继承了 Group，天然满足 Add/Remove
+// Container 是能容纳子控件的对象，例如窗口和分组。
 type Container interface {
 	Add(w fltk_bridge.Widget)
 	Remove(w fltk_bridge.Widget)
 }
 
-// Viewable：UIKit 风格，“能提供 UIView 的对象”
+// Viewable 是能提供 UIView 的对象。
 type Viewable interface {
 	View() *UIView
 }
 
-// UIView：UIKit 风格的基础 View
-// raw：底层 FLTK widget（Box/Button/Group/Window 都是 Widget）
-// host：父容器（Window 或 Group）
+// UIView 是所有控件的基础视图。
 type UIView struct {
 	raw                   fltk_bridge.Widget
 	host                  Container
@@ -33,7 +30,7 @@ func (v *UIView) View() *UIView {
 	return v
 }
 
-// BindHost：框架内部使用，为 view 绑定父容器
+// BindHost 绑定父容器，供框架内部使用。
 func (v *UIView) BindHost(host Container) {
 	if v == nil || v.host == host {
 		return
@@ -49,8 +46,8 @@ func (v *UIView) BindHost(host Container) {
 	}
 }
 
-// ObserveSuperviewChanges observes logical UIKit ownership changes. The
-// returned function unregisters the observer.
+// ObserveSuperviewChanges calls observer when the container of the view changes. The
+// returned function removes the observer.
 func (v *UIView) ObserveSuperviewChanges(observer func(Container, Container)) func() {
 	if v == nil || observer == nil {
 		return func() {}
@@ -68,7 +65,7 @@ func (v *UIView) ObserveSuperviewChanges(observer func(Container, Container)) fu
 	}
 }
 
-// BindRaw：框架内部使用，为 view 绑定底层 widget
+// BindRaw 绑定底层 widget，供框架内部使用。
 func (v *UIView) BindRaw(raw fltk_bridge.Widget) {
 	if v == nil || v.raw == raw {
 		return
@@ -103,8 +100,7 @@ func (v *UIView) Raw() fltk_bridge.Widget {
 	return v.raw
 }
 
-// SetTooltip sets native hover help for any UIKit view and mirrors the text
-// into semantic automation metadata. Passing an empty string clears both.
+// SetTooltip sets the hover text. An empty string removes it.
 func (v *UIView) SetTooltip(text string) *UIView {
 	if v == nil || v.raw == nil {
 		return v
@@ -128,7 +124,7 @@ func (v *UIView) Superview() Container {
 	return v.host
 }
 
-// On 绑定闭包事件流
+// On 注册事件处理函数。
 func (v *UIView) On(event fltk_bridge.Event, handler func(fltk_bridge.Event) bool) {
 	if v == nil {
 		return
@@ -158,8 +154,7 @@ func (v *UIView) handleEvent(e fltk_bridge.Event) bool {
 	return false
 }
 
-// AddSubview：iOS 语义。如果当前 view 本身是容器，则将 child 添加到当前 view 中；
-// 否则，退回到将 child 添加到当前 view 的父容器中（虽然不推荐，但兼容旧逻辑）。
+// AddSubview 把 child 加入当前视图。当前视图不是容器时，加入它的父容器。
 func (v *UIView) AddSubview(child Viewable) {
 	if v == nil || child == nil {
 		return
@@ -169,13 +164,11 @@ func (v *UIView) AddSubview(child Viewable) {
 		return
 	}
 
-	// 如果 v.raw 本身实现了 Container (比如 fltk_bridge.Group)
 	if container, ok := v.raw.(Container); ok {
 		container.Add(cv.raw)
 		cv.BindHost(container)
 		v.AddAutomationChild(child)
 	} else if v.host != nil {
-		// 回退逻辑，添加给 host
 		v.host.Add(cv.raw)
 		cv.BindHost(v.host)
 		v.AddAutomationChild(child)

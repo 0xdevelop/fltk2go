@@ -1,7 +1,5 @@
-// Package tray 提供系统托盘。平台差异收在本包内，调用方不写平台分支。
-//
-// 托盘不是窗口内控件。菜单项复用 menubar.MenuItem 的标题、子菜单和回调。
-// 回调在 GUI 线程执行。窗口显隐、退出和服务生命周期由调用方决定。
+// Package tray 提供系统托盘，菜单项使用 menubar.MenuItem。回调在 GUI 线程执行。
+// 窗口显隐和退出由调用方决定。
 package tray
 
 import (
@@ -55,8 +53,8 @@ var (
 	trayByID    = map[int]*UISystemTray{}
 )
 
-// NewUISystemTray 用 PNG 图标创建托盘。必须在 GUI 线程、事件循环开始前或循环内调用。
-// 图标无效、平台不支持或注册失败时返回错误，并且不留下半成品。
+// NewUISystemTray 用 PNG 图标创建托盘，必须在 GUI 线程调用。
+// 图标无效、平台不支持或注册失败时返回错误。
 func NewUISystemTray(iconPNG []byte) (*UISystemTray, error) {
 	if err := validateIcon(iconPNG); err != nil {
 		return nil, err
@@ -132,9 +130,7 @@ func (t *UISystemTray) SetMenu(items []menubar.MenuItem) error {
 	return nil
 }
 
-// OnClick 注册托盘图标的主点击。传 nil 取消。
-// 有菜单时，主点击仍调用该回调；菜单由平台的菜单手势打开。
-// SetMenu 不改变这个回调。
+// OnClick 注册托盘图标的主点击，传 nil 取消。有菜单时主点击仍会调用它。
 func (t *UISystemTray) OnClick(handler func()) {
 	if t == nil {
 		return

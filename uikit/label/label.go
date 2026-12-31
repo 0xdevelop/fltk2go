@@ -98,7 +98,6 @@ func NewUILabelWithOptions(r *foundation.Rect, text string, style LabelStyle) *U
 	l.SetText(text)
 
 	b.SetDrawHandler(func(drawSuper func()) {
-		// Draw background box if any
 		if l.style.BoxType != fltk_bridge.NO_BOX {
 			fltk_bridge.DrawBox(l.style.BoxType, l.raw.X(), l.raw.Y(), l.raw.W(), l.raw.H(), fltk_bridge.Color(l.style.BgColor))
 		} else if l.style.BgColor != 0 {
@@ -109,7 +108,6 @@ func NewUILabelWithOptions(r *foundation.Rect, text string, style LabelStyle) *U
 			return
 		}
 
-		// Draw text using textlayout
 		x, y, w, h := l.raw.X(), l.raw.Y(), l.raw.W(), l.raw.H()
 		fltk_bridge.PushClip(x, y, w, h)
 
@@ -124,7 +122,7 @@ func NewUILabelWithOptions(r *foundation.Rect, text string, style LabelStyle) *U
 			startY = y + h - layoutResult.Height
 		} else if (l.style.Align & fltk_bridge.ALIGN_TOP) != 0 {
 			startY = y
-		} else { // center vertical
+		} else {
 			startY = y + (h-layoutResult.Height)/2
 		}
 

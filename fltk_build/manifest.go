@@ -93,7 +93,6 @@ func writeManifestForTarget(ctx *buildCtx, outGOOS, outArch string) {
 	hasCfg := fileExists(filepath.Join(targetDir, "FL", "fl_config.h"))
 
 	var m fltk2goManifest
-	// 如果你 module path 不是这个，改成你 go.mod 里的 module 行
 	m.Module = "github.com/0xdevelop/fltk2go"
 	m.FLTKVersion = config.FLTKPreBuildVersion
 	m.Target.GOOS = outGOOS

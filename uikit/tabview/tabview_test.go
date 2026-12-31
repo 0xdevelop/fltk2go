@@ -10,7 +10,6 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
-// mockViewable 实现一个简单的 Viewable
 type mockViewable struct {
 	v view.UIView
 }
@@ -48,8 +47,6 @@ func TestUITabView_AddTab(t *testing.T) {
 	tv.AddTab("Tab 1", child1)
 	tv.AddTab("Tab 2", child2)
 
-	// Since we added two tabs, activeIndex should be 0 by default
-	// and there should be multiple children in the tab bar and content area
 	if tv.Raw().ChildCount() < 2 {
 		t.Fatalf("Expected UITabView to have children")
 	}
@@ -145,8 +142,6 @@ func TestUITabViewOverflowKeepsTabsUsableAtMinimumWidth(t *testing.T) {
 		t.Fatalf("disabled previous overflow action error = %v, want unavailable", err)
 	}
 
-	// Programmatic and keyboard-driven selection must always reveal the selected
-	// identity instead of leaving focus on an off-strip tab.
 	tv.SelectTab(4)
 	start, end, overflow = tv.VisibleRange()
 	if !overflow || start != 3 || end != 5 {
@@ -169,7 +164,6 @@ func TestUITabViewOverflowKeepsTabsUsableAtMinimumWidth(t *testing.T) {
 		t.Fatalf("previous overflow range = %d:%d, want 2:4", start, end)
 	}
 
-	// Growing the host removes overflow and restores every native tab.
 	tv.Resize(0, 0, 600, 120)
 	start, end, overflow = tv.VisibleRange()
 	if overflow || start != 0 || end != 5 {

@@ -12,8 +12,7 @@ func TestMain(m *testing.M) { guitest.Main(m) }
 
 func TestChangesRepaintBackground(t *testing.T) { guitest.Run(t, testChangesRepaintBackground) }
 
-// A label has no background of its own. Unless the area behind it is painted
-// again, new text ends up on top of the old one.
+// New text must not end up on top of the old text.
 func testChangesRepaintBackground(t *testing.T) {
 	painted := 0
 	fltk_bridge.SetBoxType(fltk_bridge.SHADOW_BOX, func(x, y, w, h int, c fltk_bridge.Color) {

@@ -1,15 +1,9 @@
 // Package theme gives an application one consistent, switchable look.
 //
-// A theme names colors by purpose, such as Accent or Border. Each Token
-// occupies one free slot of the FLTK color map, and controls store the slot
-// instead of a fixed color. Apply rewrites the slots and redraws, so every
-// existing control follows a switch between light and dark without being
-// touched one by one.
-//
-// Nothing changes until Apply is called: applications that do not use this
-// package keep the look they had. Controls pick their themed defaults when
-// they are created, so call Apply before building the interface. All
-// functions must run on the UI thread.
+// A Token names a color by purpose. Controls refer to tokens, so Apply changes every
+// existing control. They pick their themed defaults when they are created, so call
+// Apply before building the interface. Applications that never call Apply keep the
+// original look. All functions must run on the UI thread.
 package theme
 
 import "github.com/0xdevelop/fltk2go/fltk_bridge"
@@ -118,7 +112,6 @@ func Apply(t Theme) {
 		r, g, b := split(rgb)
 		fltk_bridge.SetColor(fltk_bridge.Color(firstSlot+token), r, g, b)
 	}
-	// FLTK's own colors follow, so controls without a uikit wrapper match.
 	fltk_bridge.SetBackgroundColor(split(t.Colors[Surface]))
 	fltk_bridge.SetBackground2Color(split(t.Colors[Field]))
 	fltk_bridge.SetForegroundColor(split(t.Colors[Text]))
@@ -136,9 +129,9 @@ func Apply(t Theme) {
 	}
 }
 
-// Reset puts back the look from before the first Apply. Controls created with
-// themed defaults keep pointing at the theme slots, so Reset is meant for
-// tests and for hosts that embed a themed view for a limited time.
+// Reset puts back the look from before the first Apply. Use it in tests and in hosts
+// that embed a themed view for a limited time. Controls created with themed defaults
+// keep referring to the theme colors.
 func Reset() {
 	if saved == nil {
 		return
@@ -186,7 +179,6 @@ func Color(token Token) uint {
 }
 
 // Or returns Color(token) with a theme applied, and fallback otherwise.
-// Controls use it to keep their original defaults for unthemed applications.
 func Or(token Token, fallback uint) uint {
 	if current == nil {
 		return fallback

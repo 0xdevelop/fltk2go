@@ -28,8 +28,7 @@ func SetTooltipDelay(delay float32) {
 	C.go_fltk_set_tooltip_delay(C.float(delay))
 }
 
-// As Fl_Tooltip::enter_area does not copy passed tooltip we have to store it here
-// to avoid at least some of memory leaks, when TooltipEnterArea is called many times.
+// tooltip keeps the text passed to TooltipEnterArea alive. FLTK does not copy it.
 var tooltip *C.char
 
 func TooltipEnterArea(wi Widget, x, y, w, h int, tip string) {

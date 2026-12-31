@@ -11,8 +11,6 @@ import (
 	"unsafe"
 )
 
-// --- Modify-Callback-Map ---
-
 type modifyCallbackMap struct {
 	cbMap map[uintptr]func(int, int, int, int, string)
 	id    uintptr
@@ -34,17 +32,6 @@ func (m *modifyCallbackMap) unregister(id uintptr) {
 func (m *modifyCallbackMap) invoke(id uintptr, pos, nInserted, nDeleted, nRestyled int, deletedText string) {
 	if callback, ok := m.cbMap[id]; ok && callback != nil {
 		callback(pos, nInserted, nDeleted, nRestyled, deletedText)
-	}
-}
-func (m *modifyCallbackMap) isEmpty() bool {
-	return len(m.cbMap) == 0
-}
-func (m *modifyCallbackMap) size() int {
-	return len(m.cbMap)
-}
-func (m *modifyCallbackMap) clear() {
-	for id := range m.cbMap {
-		delete(m.cbMap, id)
 	}
 }
 
@@ -166,38 +153,39 @@ func (b *TextBuffer) Text() string {
 	return C.GoString(cStr)
 }
 
-// GetTextRange - get text from start and end position
+// GetTextRange returns the text between start and end.
 func (b *TextBuffer) GetTextRange(start, end int) string {
 	cStr := C.go_fltk_TextBuffer_text_range(b.ptr(), C.int(start), C.int(end))
 	defer C.free(unsafe.Pointer(cStr))
 	return C.GoString(cStr)
 }
 
-// Highlight - highlight text from start and end position
+// Highlight highlights the text between start and end.
 func (b *TextBuffer) Highlight(start, end int) {
 	C.go_fltk_TextBuffer_highlight(b.ptr(), C.int(start), C.int(end))
 }
 
-// UnHighlight all highlighted text
+// UnHighlight removes all highlighting.
 func (b *TextBuffer) UnHighlight() {
 	C.go_fltk_TextBuffer_unhighlight(b.ptr())
 }
 
-// ReplaceRange - replace text within the start, end range with text
+// ReplaceRange replaces the text between start and end with txt.
 func (b *TextBuffer) ReplaceRange(start, end int, txt string) {
 	txtstr := C.CString(txt)
 	defer C.free(unsafe.Pointer(txtstr))
 	C.go_fltk_TextBuffer_replace(b.ptr(), C.int(start), C.int(end), txtstr)
 }
 
-// ReplaceSelection - replace text within current selection with text
+// ReplaceSelection replaces the selected text with txt.
 func (b *TextBuffer) ReplaceSelection(txt string) {
 	txtstr := C.CString(txt)
 	defer C.free(unsafe.Pointer(txtstr))
 	C.go_fltk_TextBuffer_replace_selection(b.ptr(), txtstr)
 }
 
-// SearchForward - search forward for searchStr from position start. return the position if found otherwise -1
+// SearchForward searches forward from start and returns the position of searchStr,
+// or -1.
 func (b *TextBuffer) SearchForward(start int, searchStr string, matchCase bool) (foundPos int) {
 	txtstr := C.CString(searchStr)
 	defer C.free(unsafe.Pointer(txtstr))
@@ -215,7 +203,8 @@ func (b *TextBuffer) SearchForward(start int, searchStr string, matchCase bool) 
 	return foundPos
 }
 
-// SearchBackward - search backward for searchStr from position start. return the position if found otherwise -1
+// SearchBackward searches backward from start and returns the position of
+// searchStr, or -1.
 func (b *TextBuffer) SearchBackward(start int, searchStr string, matchCase bool) (foundPos int) {
 	txtstr := C.CString(searchStr)
 	defer C.free(unsafe.Pointer(txtstr))
@@ -233,7 +222,8 @@ func (b *TextBuffer) SearchBackward(start int, searchStr string, matchCase bool)
 	return foundPos
 }
 
-// Search - search text in the buffer for string searchStr. Return the position found or -1
+// Search searches from start in either direction and returns the position of
+// searchStr, or -1.
 func (b *TextBuffer) Search(start int, searchStr string, searchBackward, matchCase bool) (foundPos int) {
 	if searchBackward {
 		return b.SearchBackward(start, searchStr, matchCase)
@@ -242,17 +232,17 @@ func (b *TextBuffer) Search(start int, searchStr string, searchBackward, matchCa
 	}
 }
 
-// Select text between start and end
+// Select selects the text between start and end.
 func (b *TextBuffer) Select(start, end int) {
 	C.go_fltk_TextBuffer_select(b.ptr(), C.int(start), C.int(end))
 }
 
-// IsSelected checks if any text is selected
+// IsSelected reports whether any text is selected.
 func (b *TextBuffer) IsSelected() bool {
 	return C.go_fltk_TextBuffer_selected(b.ptr()) != 0
 }
 
-// GetSelectionPosition gets position (start, end) of the currently selected text
+// GetSelectionPosition returns the start and end of the selection.
 func (b *TextBuffer) GetSelectionPosition() (int, int) {
 	var _start, _end C.int
 	C.go_fltk_TextBuffer_selection_position(b.ptr(), &_start, &_end)
@@ -295,7 +285,8 @@ func (t *TextDisplay) SetBuffer(buf *TextBuffer) {
 	C.go_fltk_TextDisplay_set_buffer((*C.Fl_Text_Display)(t.ptr()), buf.ptr())
 }
 
-// wrapMargin is not needed if WrapMode is WRAP_NONE or WRAP_AT_BOUNDS
+// SetWrapMode sets how lines wrap. wrapMargin is not needed for WRAP_NONE and
+// WRAP_AT_BOUNDS.
 func (t *TextDisplay) SetWrapMode(wrap WrapMode, wrapMargin ...int) {
 	if len(wrapMargin) < 1 {
 		wrapMargin = append(wrapMargin, 0)
@@ -304,12 +295,12 @@ func (t *TextDisplay) SetWrapMode(wrap WrapMode, wrapMargin ...int) {
 	C.go_fltk_TextDisplay_set_wrap_mode((*C.Fl_Text_Display)(t.ptr()), C.int(wrap), C.int(wrapMargin[0]))
 }
 
-// Translate a pixel position into a character index.
+// XYToPosition returns the character index at a pixel position.
 func (t *TextDisplay) XYToPosition(x, y int) int {
 	return int(C.go_fltk_TextDisplay_xy_to_position((*C.Fl_Text_Display)(t.ptr()), C.int(x), C.int(y)))
 }
 
-// Convert a character index into a pixel position.
+// PositionToXY returns the pixel position of a character index.
 func (t *TextDisplay) PositionToXY(pos int) (int, int) {
 	var x, y C.int
 	C.go_fltk_TextDisplay_position_to_xy((*C.Fl_Text_Display)(t.ptr()), C.int(pos), &x, &y)
@@ -415,7 +406,7 @@ func (t *TextDisplay) SetInsertPosition(newPos int) {
 	C.go_fltk_TextDisplay_insert_position((*C.Fl_Text_Display)(t.ptr()), C.int(newPos))
 }
 
-// GetInsertPosition - return the current insert position.
+// GetInsertPosition returns the insert position.
 func (t *TextDisplay) GetInsertPosition() int {
 	if t.Buffer() == nil {
 		panic(ErrNoTextBufferAssociated)
@@ -423,7 +414,7 @@ func (t *TextDisplay) GetInsertPosition() int {
 	return (int)(C.go_fltk_TextDisplay_get_insert_position((*C.Fl_Text_Display)(t.ptr())))
 }
 
-// InsertText - Insert text at the cursor position.
+// InsertText inserts txt at the insert position.
 func (t *TextDisplay) InsertText(txt string) {
 	if t.Buffer() == nil {
 		panic(ErrNoTextBufferAssociated)
@@ -433,7 +424,7 @@ func (t *TextDisplay) InsertText(txt string) {
 	C.go_fltk_TextDisplay_insert_text((*C.Fl_Text_Display)(t.ptr()), txtstr)
 }
 
-// Overstrike - Not sure what it does, the fltk doc does not match with the name meaning
+// Overstrike replaces text at the insert position with txt.
 func (t *TextDisplay) Overstrike(txt string) {
 	if t.Buffer() == nil {
 		panic(ErrNoTextBufferAssociated)
@@ -459,10 +450,7 @@ func (t *TextDisplay) SetHighlightData(buf *TextBuffer, entries []StyleTableEntr
 	C.go_fltk_TextDisplay_set_highlight_data((*C.Fl_Text_Display)(t.ptr()), buf.ptr(), &colors[0], &fonts[0], &sizes[0], &attrs[0], &bgcolors[0], C.int(len(entries)))
 }
 
-// SetLinenumberWidth enabled/disables and sets the width used by line numbers.
-//
-// A width of 0 pixels disables line numbers. A width > 0 enables line
-// numbers and sets that as the width to be used.
+// SetLinenumberWidth sets the width of the line numbers in pixels. 0 hides them.
 func (t *TextDisplay) SetLinenumberWidth(w int) {
 	C.go_fltk_TextDisplay_set_linenumber_width((*C.Fl_Text_Display)(t.ptr()), C.int(w))
 }
@@ -496,7 +484,7 @@ type TextEditor struct {
 	TextDisplay
 }
 
-// Copy copy of selected text or the current character in the current buffer of the editor (kf_copy)
+// Copy copies the selection, or the current character, to the clipboard.
 func (t *TextEditor) Copy() {
 	if t.Buffer() == nil {
 		panic(ErrNoTextBufferAssociated)
@@ -504,7 +492,7 @@ func (t *TextEditor) Copy() {
 	C.go_fltk_TextEditor_copy((*C.Fl_Text_Editor)(t.ptr()))
 }
 
-// Insert toggles the insert mode (kf_insert)
+// Insert toggles the insert mode.
 func (t *TextEditor) Insert() {
 	if t.Buffer() == nil {
 		panic(ErrNoTextBufferAssociated)
@@ -563,18 +551,13 @@ func (t *TextEditor) Redo() bool {
 	return C.go_fltk_TextEditor_redo((*C.Fl_Text_Editor)(t.ptr())) != 0
 }
 
-// NewTextEditor returns a TextEditor.
+// NewTextEditor returns a TextEditor. Set a buffer before use and keep it for as
+// long as the editor exists:
 //
-// Example:
-//
-//	textBuffer := fltk_go.NewTextBuffer()
-//	textEditor := fltk_go.NewTextEditor(x, y, width, height)
+//	textBuffer := fltk_bridge.NewTextBuffer()
+//	textEditor := fltk_bridge.NewTextEditor(x, y, width, height)
 //	textEditor.SetBuffer(textBuffer)
 //	textBuffer.SetText("Initial Text")
-//	fmt.Println(textBuffer.Text()) // Prints: Initial Text
-//
-// Note that the text buffer pointer must be kept around for as long as the
-// text editor is in use.
 func NewTextEditor(x, y, w, h int, text ...string) *TextEditor {
 	t := &TextEditor{}
 	initWidget(t, unsafe.Pointer(C.go_fltk_new_TextEditor(C.int(x), C.int(y), C.int(w), C.int(h), cStringOpt(text))))

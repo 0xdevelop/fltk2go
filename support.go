@@ -88,7 +88,6 @@ func GetSupportedLibraries() (map[string][]Library, error) {
 
 		libName, err := extractLibNameFromManifestPath(path)
 		if err != nil {
-			// 建议：这里直接返回错误，避免 silently 丢数据
 			return err
 		}
 
@@ -96,7 +95,7 @@ func GetSupportedLibraries() (map[string][]Library, error) {
 			GOOS:        m.Target.GOOS,
 			Arch:        m.Target.OutArch,
 			FLTKVersion: m.FLTKVersion,
-			Libraries:   append([]string(nil), m.Artifacts.Libs...), // defensive copy
+			Libraries:   append([]string(nil), m.Artifacts.Libs...),
 		}
 
 		result[libName] = append(result[libName], item)

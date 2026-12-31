@@ -1,9 +1,5 @@
-// Package guitest 让 GUI 测试在进程主线程上执行。
-//
-// go test 在新的 goroutine 里运行每个测试，这个 goroutine 不一定落在主线程。
-// macOS 的 AppKit 只允许在主线程处理事件和创建窗口，落错线程时会抛出
-// NSInternalInconsistencyException 并终止进程，表现为偶发崩溃。
-// 在测试里调用 runtime.LockOSThread 只能固定当前线程，不能换到主线程。
+// Package guitest 让 GUI 测试在进程主线程上执行。macOS 只允许在主线程处理事件和
+// 创建窗口，在测试里调用 runtime.LockOSThread 不能换到主线程。
 //
 // 用法：在包内声明 TestMain 并调用 Main，GUI 测试用 Run 执行测试体。
 package guitest
@@ -34,8 +30,7 @@ func Main(m *testing.M) {
 	serve()
 }
 
-// serve 依次执行测试体。t.FailNow 和 t.Skip 会用 runtime.Goexit 结束当前
-// goroutine，延迟调用让主 goroutine 在这种情况下继续服务后面的测试。
+// serve 依次执行测试体。测试体用 t.FailNow 或 t.Skip 结束时，继续执行后面的测试。
 func serve() {
 	defer serve()
 	for call := range calls {
@@ -77,7 +72,6 @@ func Run(t *testing.T, body func(t *testing.T)) {
 		panic(fmt.Sprintf("%v\n\nmain thread stack:\n%s", panicked, stack))
 	}
 	if !returned {
-		// body 调用了 t.FailNow 或 t.Skip，测试 goroutine 也要随之结束。
 		runtime.Goexit()
 	}
 }

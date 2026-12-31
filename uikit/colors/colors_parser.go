@@ -46,9 +46,8 @@ func clampIntToByte(i int) uint8 {
 	return uint8(i)
 }
 
-// 允许把 0xRRGGBB / 0xRRGGBBAA 这种整数直接传进来
+// parseColorUint64 reads 0xRRGGBB, or 0xRRGGBBAA if v is above 0xFFFFFF.
 func parseColorUint64(v uint64) (Color, bool) {
-	// 如果大于 0xFFFFFF，当作 0xRRGGBBAA（忽略 AA）
 	if v > 0xFFFFFF {
 		r := uint8((v >> 24) & 0xFF)
 		g := uint8((v >> 16) & 0xFF)
@@ -67,7 +66,6 @@ func parseColorString(s string) (Color, bool) {
 		return Color{}, false
 	}
 
-	// rgb()/rgba()
 	if strings.HasPrefix(in, "rgb(") || strings.HasPrefix(in, "rgba(") {
 		if c, ok := parseRGBFunc(in); ok {
 			return c, true
@@ -75,14 +73,12 @@ func parseColorString(s string) (Color, bool) {
 		return Color{}, false
 	}
 
-	// "r,g,b[,a]"
 	if strings.Contains(in, ",") && !strings.Contains(in, "(") {
 		if c, ok := parseCSV(in); ok {
 			return c, true
 		}
 	}
 
-	// hex：# / 0x / 纯hex（3/4/6/8）
 	if c, ok := parseHexAny(in); ok {
 		return c, true
 	}
@@ -98,23 +94,23 @@ func parseHexAny(s string) (Color, bool) {
 	hex = strings.ReplaceAll(hex, "_", "")
 
 	switch len(hex) {
-	case 3: // RGB
+	case 3:
 		r := hexNibbleDup(hex[0])
 		g := hexNibbleDup(hex[1])
 		b := hexNibbleDup(hex[2])
 		return Color{Rgb: packRGB(r, g, b), RgbHex: rgbToHex(r, g, b), RgbStr: rgbToStr(r, g, b), ColorName: "rgb"}, true
-	case 4: // RGBA（忽略 A）
+	case 4:
 		r := hexNibbleDup(hex[0])
 		g := hexNibbleDup(hex[1])
 		b := hexNibbleDup(hex[2])
 		return Color{Rgb: packRGB(r, g, b), RgbHex: rgbToHex(r, g, b), RgbStr: rgbToStr(r, g, b), ColorName: "rgb"}, true
-	case 6: // RRGGBB
+	case 6:
 		r, g, b, ok := parseHexRGB(hex)
 		if !ok {
 			return Color{}, false
 		}
 		return Color{Rgb: packRGB(r, g, b), RgbHex: rgbToHex(r, g, b), RgbStr: rgbToStr(r, g, b), ColorName: "rgb"}, true
-	case 8: // RRGGBBAA（忽略 AA）
+	case 8:
 		r, g, b, ok := parseHexRGB(hex[:6])
 		if !ok {
 			return Color{}, false
@@ -199,8 +195,6 @@ func parseRGBFunc(s string) (Color, bool) {
 		if !ok {
 			return Color{}, false
 		}
-		// 第 4 个 alpha 解析但忽略（最小改动；未来你要 alpha 再扩展 Color）
-		_, _ = parseAlpha(args[3])
 		return Color{Rgb: packRGB(r, g, b), RgbHex: rgbToHex(r, g, b), RgbStr: rgbToStr(r, g, b), ColorName: "rgb"}, true
 	}
 
@@ -224,9 +218,6 @@ func parseCSV(s string) (Color, bool) {
 	if !ok {
 		return Color{}, false
 	}
-	if len(args) == 4 {
-		_, _ = parseAlpha(args[3]) // 解析但忽略
-	}
 	return Color{Rgb: packRGB(r, g, b), RgbHex: rgbToHex(r, g, b), RgbStr: rgbToStr(r, g, b), ColorName: "rgb"}, true
 }
 
@@ -245,7 +236,6 @@ func splitArgs(s string) []string {
 func parse255(s string) (uint8, bool) {
 	s = strings.TrimSpace(s)
 
-	// 允许百分比：50%
 	if strings.HasSuffix(s, "%") {
 		f, err := strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
 		if err != nil {
@@ -266,30 +256,6 @@ func parse255(s string) (uint8, bool) {
 		i = 255
 	}
 	return uint8(i), true
-}
-
-func parseAlpha(s string) (uint8, bool) {
-	s = strings.TrimSpace(s)
-
-	if strings.HasSuffix(s, "%") {
-		f, err := strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
-		if err != nil {
-			return 0, false
-		}
-		f = clampFloat(f, 0, 100)
-		return uint8(math.Round(f * 255 / 100)), true
-	}
-
-	if strings.Contains(s, ".") {
-		f, err := strconv.ParseFloat(s, 64)
-		if err != nil {
-			return 0, false
-		}
-		f = clampFloat(f, 0, 1)
-		return uint8(math.Round(f * 255)), true
-	}
-
-	return parse255(s)
 }
 
 func clampFloat(v, min, max float64) float64 {

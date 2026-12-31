@@ -39,7 +39,6 @@ func BuildView(parent *view.UIView) view.Viewable {
 	// Tabs constructor calls begin(); subsequent widgets auto-add to Tabs.
 	tabs := fltk_bridge.NewTabs(20, 58, 760, 420)
 
-	// ── Tab 1: Color Picker ──────────────────────────────────────
 	group1 := fltk_bridge.NewGroup(20, 88, 760, 390, "  Colors  ")
 
 	previewBox := fltk_bridge.NewBox(fltk_bridge.FLAT_BOX, 310, 120, 160, 100)
@@ -70,7 +69,6 @@ func BuildView(parent *view.UIView) view.Viewable {
 
 	group1.End()
 
-	// ── Tab 2: Number Controls ───────────────────────────────────
 	group2 := fltk_bridge.NewGroup(20, 88, 760, 390, "  Numbers  ")
 
 	fltk_bridge.NewBox(fltk_bridge.NO_BOX, 50, 118, 150, 28, "Count:")
@@ -108,7 +106,6 @@ func BuildView(parent *view.UIView) view.Viewable {
 
 	group2.End()
 
-	// ── Tab 3: About ─────────────────────────────────────────────
 	group3 := fltk_bridge.NewGroup(20, 88, 760, 390, "  About  ")
 
 	appNameBox := fltk_bridge.NewBox(fltk_bridge.NO_BOX, 50, 120, 680, 40, "FLTK2Go")

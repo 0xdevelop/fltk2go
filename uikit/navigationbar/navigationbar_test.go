@@ -15,7 +15,6 @@ func init() {
 	runtime.LockOSThread()
 }
 
-// mockViewable 实现一个简单的 Viewable
 type mockViewable struct {
 	v view.UIView
 }
@@ -53,7 +52,6 @@ func TestUINavigationBar_Colors(t *testing.T) {
 	nav := navigationbar.NewUINavigationBar(nil)
 	nav.SetBackgroundColor(colors.Blue.Rgb)
 	nav.SetBottomLineColor(colors.Red.Rgb)
-	// Just ensuring it doesn't panic when setting colors.
 	if nav.View() == nil {
 		t.Fatal("View should not be nil")
 	}
@@ -70,9 +68,7 @@ func TestUINavigationBar_SetItem(t *testing.T) {
 	rightBtn := navigationbar.NewUIBarButtonItemWithCustomView(newMockViewable())
 	item.RightBarButtonItems = []*navigationbar.UIBarButtonItem{rightBtn}
 
-	// Not calling SetItem because it triggers FLTK font drawing which requires Cocoa Main Thread
-	// and testing framework runs in a separate thread causing NSInternalInconsistencyException.
-	// nav.SetItem(item)
+	// SetItem draws text, which needs the main thread, so it is not called here.
 
 	if item.Title != "Home" {
 		t.Fatal("Item title should be Home")

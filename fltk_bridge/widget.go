@@ -88,8 +88,8 @@ func (w *widget) SetResizeHandler(handler func()) {
 	}
 }
 
-// SetPreResizeHandler installs a callback that runs immediately before FLTK
-// applies automatic child translation/scaling for this widget.
+// SetPreResizeHandler sets a function that runs before FLTK moves and scales the
+// children of the widget. It panics if the widget does not support it.
 func (w *widget) SetPreResizeHandler(handler func()) {
 	if w.preResizeHandlerId > 0 {
 		globalCallbackMap.unregister(w.preResizeHandlerId)
@@ -100,17 +100,15 @@ func (w *widget) SetPreResizeHandler(handler func()) {
 	}
 }
 
-// OnDelete registers an observer that runs once when the native FLTK widget
-// is destroyed. It is intended for framework lifecycle cleanup.
+// OnDelete adds a function that runs once when the FLTK widget is destroyed.
 func (w *widget) OnDelete(observer func()) {
 	if observer != nil {
 		w.deleteObservers = append(w.deleteObservers, observer)
 	}
 }
 
-// SetDrawHandler specifies the function that will be used to draw the widget.
-// The parameter to this function is another function which, when called draws
-// this widget as if not draw handler was specified.
+// SetDrawHandler sets the function that draws the widget. Its argument draws the
+// widget as if no handler was set. It panics if the widget does not support it.
 func (w *widget) SetDrawHandler(handler func(func())) {
 	if w.drawHandlerId > 0 {
 		globalDrawHandlerMap.unregister(w.drawHandlerId)

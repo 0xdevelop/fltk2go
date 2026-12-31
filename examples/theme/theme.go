@@ -22,8 +22,7 @@ func brand() theme.Theme {
 	return t
 }
 
-// BuildView shows the color tokens and switches between three themes. No
-// control is updated by hand: they all refer to tokens.
+// BuildView shows the color tokens and switches between three themes.
 func BuildView(parent *view.UIView) view.Viewable {
 	parent.AddSubview(label.NewUILabelWithOptions(&foundation.Rect{X: 24, Y: 24, Width: 660, Height: 32}, "Theme", label.StyleFor(label.Title)))
 

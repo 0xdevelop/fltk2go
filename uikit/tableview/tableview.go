@@ -18,17 +18,15 @@ type TableColumn struct {
 	Align      fltk_bridge.Align
 }
 
-// TableContextMenuState identifies the data row that requested a native context
-// menu. Selected reports whether it was already selected before a pointer
-// request. TableView selects and publishes a right-clicked row before invoking
-// the owner callback; keyboard requests retain the current selection.
+// TableContextMenuState describes the row for which a context menu was requested.
+// A right click selects the row first; Selected reports whether it was selected
+// before.
 type TableContextMenuState struct {
 	Row      int
 	Selected bool
 }
 
-// TableKeyEvent is the native keyboard state offered to an owner before the
-// table applies its built-in Enter and selection-navigation behavior.
+// TableKeyEvent is a key press passed to OnKey.
 type TableKeyEvent struct {
 	Key   int
 	Text  string
@@ -116,7 +114,7 @@ func (tv *TableView) AddColumn(c TableColumn) {
 	tv.table.SetColumnHeaderHeight(tv.headerHeight)
 }
 
-// View implements view.Viewable — enables root.AddSubview(tv).
+// View returns the underlying view.
 func (tv *TableView) View() *view.UIView {
 	if tv == nil {
 		return nil
@@ -124,7 +122,7 @@ func (tv *TableView) View() *view.UIView {
 	return &tv.v
 }
 
-// Raw returns the underlying BridgeTable (e.g. for win.Raw().Add(tv.Raw().Widget())).
+// Raw returns the underlying FLTK table.
 func (tv *TableView) Raw() BridgeTable {
 	if tv == nil {
 		return nil
@@ -188,8 +186,7 @@ func (tv *TableView) SetBackgroundColor(color fltk_bridge.Color) {
 	}
 }
 
-// SetEmptyMessage configures centered supporting text for an empty table and
-// mirrors that state into semantic automation metadata.
+// SetEmptyMessage sets the text shown in the center of an empty table.
 func (tv *TableView) SetEmptyMessage(message string) {
 	if tv == nil {
 		return
@@ -240,8 +237,7 @@ func cellTextColor(cell *TableViewCell, selected bool) fltk_bridge.Color {
 	return cell.TextColor
 }
 
-// SetCustomDraw sets a custom cell-drawing function called for every visible row.
-// When set, it replaces the default DataSource-driven cell drawing.
+// SetCustomDraw replaces the drawing of cells. fn is called for every visible cell.
 func (tv *TableView) SetCustomDraw(fn func(ctx fltk_bridge.TableContext, row, col, x, y, w, h int)) {
 	if tv != nil {
 		tv.customDraw = fn
@@ -259,8 +255,8 @@ func (tv *TableView) GetSelectedRow() int {
 	return tv.table.GetSelectedRow()
 }
 
-// SelectRow selects, reveals, and publishes a data row through the delegate.
-// It returns false when the row is outside the current data source.
+// SelectRow selects a row, scrolls to it and notifies the delegate. It returns false
+// if the row does not exist.
 func (tv *TableView) SelectRow(row int) bool {
 	if tv == nil || tv.table == nil || tv.dataSource == nil || row < 0 || row >= tv.dataSource.NumberOfRows(tv) {
 		return false
@@ -275,8 +271,7 @@ func (tv *TableView) SelectRow(row int) bool {
 	return true
 }
 
-// OnActivate registers the primary row action used by native double-click,
-// Enter, and semantic debug automation.
+// OnActivate calls handler when a row is double-clicked or Enter is pressed.
 func (tv *TableView) OnActivate(handler func(row int)) {
 	if tv == nil {
 		return
@@ -292,28 +287,24 @@ func (tv *TableView) OnActivate(handler func(row int)) {
 	})
 }
 
-// OnContextMenu registers an application-owned menu request for native
-// right-clicks and the standard Shift+F10/Menu keyboard gestures. The table owns
-// hit-testing and row selection while the application owns labels, enablement,
-// and actions.
+// OnContextMenu calls handler on a right click, Shift+F10 or the Menu key. The
+// application shows the menu.
 func (tv *TableView) OnContextMenu(handler func(TableContextMenuState)) {
 	if tv != nil {
 		tv.onContextMenu = handler
 	}
 }
 
-// OnColumnHeaderClick registers a primary-click callback for column headers.
-// Header interaction never changes the selected data row; consumers can use
-// the stable zero-based column index to implement sorting or filtering.
+// OnColumnHeaderClick calls handler with the zero-based column when a column header
+// is clicked. The selected row does not change.
 func (tv *TableView) OnColumnHeaderClick(handler func(column int)) {
 	if tv != nil {
 		tv.onHeaderClick = handler
 	}
 }
 
-// OnKey registers an owner keyboard policy. The handler runs before built-in
-// table navigation and should return true only when it consumes the event.
-// This lets products add row commands while preserving native navigation.
+// OnKey calls handler before the table handles a key. Return true if the key was
+// handled, or false to keep the built-in navigation.
 func (tv *TableView) OnKey(handler func(TableKeyEvent) bool) {
 	if tv != nil {
 		tv.onKey = handler
@@ -333,8 +324,8 @@ func (tv *TableView) ActivateSelected() bool {
 	return true
 }
 
-// RequestContextMenuSelected requests the owner menu for the current valid row
-// without republishing selection or invoking the row's primary action.
+// RequestContextMenuSelected requests the context menu for the selected row. It
+// returns false if no row is selected or there is no handler.
 func (tv *TableView) RequestContextMenuSelected() bool {
 	if tv == nil || tv.onContextMenu == nil || tv.dataSource == nil {
 		return false
@@ -365,9 +356,8 @@ func (tv *TableView) keyboardPageStep() int {
 	return max(1, visibleRows-1)
 }
 
-// MoveSelectionByPage moves and reveals the current selection by one visible
-// page. Search and launcher inputs can use this to share the table's exact
-// viewport-aware PageUp/PageDown behavior while retaining text focus.
+// MoveSelectionByPage moves the selection by one visible page and scrolls to it. A
+// negative direction moves up, a positive one down.
 func (tv *TableView) MoveSelectionByPage(direction int) bool {
 	if tv == nil || tv.dataSource == nil || direction == 0 {
 		return false
@@ -473,8 +463,6 @@ func (tv *TableView) ReloadData() {
 	tv.table.Redraw()
 }
 
-// ── callbacks ──────────────────────────────────────────────────────────────
-
 func (tv *TableView) onDrawCell(ctx fltk_bridge.TableContext, row, col int, x, y, w, h int) {
 	if tv == nil {
 		return
@@ -493,7 +481,6 @@ func (tv *TableView) onDrawCell(ctx fltk_bridge.TableContext, row, col int, x, y
 		fltk_bridge.SetDrawFont(fltk_bridge.HELVETICA, 14)
 		tv.drawnInPage = make(map[string]bool)
 	case fltk_bridge.ContextEndPage:
-		// Cleanup invisible cells to prevent memory leak and allow reuse
 		for key, cell := range tv.visible {
 			if !tv.drawnInPage[key] {
 				tv.Enqueue(cell)
@@ -622,9 +609,7 @@ func (tv *TableView) onEvent(interaction TableInteraction) bool {
 			return false
 		}
 	} else if tv.table != nil {
-		// A native row click selects data but FLTK does not reliably transfer
-		// keyboard focus to Fl_Table_Row. Claim it explicitly so owner key
-		// handlers and built-in row navigation work immediately after a click.
+		// FLTK does not reliably focus the table on a click.
 		tv.table.TakeFocus()
 	}
 	selected := tv.GetSelectedRow() == interaction.Row

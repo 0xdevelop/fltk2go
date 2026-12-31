@@ -123,7 +123,6 @@ func newBuildCtx(goarch, outArch string) *buildCtx {
 		mustFileExist(filepath.Join(mingwBin, "cmake.exe"))
 
 		oldPath := os.Getenv("PATH")
-		// Windows PATH use ';'
 		newPath := mingwBin + ";" + usrBin + ";" + oldPath
 
 		ctx.env = append(os.Environ(),
@@ -143,9 +142,6 @@ func clearBuildCachesDirs(ctx *buildCtx) {
 	mustMkdirAll(ctx.finalRoot, 0750)
 }
 
-// =======================
-// Command helpers
-// =======================
 func runCmd(ctx *buildCtx, dir string, name string, args ...string) {
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
@@ -176,9 +172,6 @@ func outputCmd(ctx *buildCtx, dir string, name string, args ...string) []byte {
 	return out
 }
 
-// =======================
-// FLTK source code get
-// =======================
 func ensureFltkSource(ctx *buildCtx) {
 	stat, err := os.Stat(ctx.fltkSource)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -226,9 +219,6 @@ func applyWindowsPatchIfNeeded(ctx *buildCtx) {
 	runCmd(ctx, ctx.fltkSource, "git", "apply", patchAbs)
 }
 
-// =======================
-// CMake
-// =======================
 func cmakeGenerator(goos string) string {
 	if goos == "windows" {
 		return "MinGW Makefiles"
@@ -248,22 +238,17 @@ func runCMakeConfigure(ctx *buildCtx) {
 		"-DFLTK_BUILD_FLUID=OFF",
 		"-DFLTK_BUILD_FLTK_OPTIONS=OFF",
 
-		// static lib
 		"-DBUILD_SHARED_LIBS=OFF",
 		"-DFLTK_BUILD_SHARED_LIBS=OFF",
 
-		// bundled libs
 		"-DFLTK_USE_SYSTEM_LIBJPEG=OFF",
 		"-DFLTK_USE_SYSTEM_LIBPNG=OFF",
 		"-DFLTK_USE_SYSTEM_ZLIB=OFF",
 
-		// OpenGL
 		"-DFLTK_USE_GL=ON",
 
-		// Wayland
 		"-DFLTK_USE_WAYLAND=OFF",
 
-		// install to staging outputRoot
 		"-DCMAKE_INSTALL_PREFIX=" + ctx.outputRoot,
 		"-DCMAKE_INSTALL_INCLUDEDIR=include",
 		"-DCMAKE_INSTALL_LIBDIR=" + filepath.Join("lib", ctx.goos, ctx.outArch),
@@ -303,9 +288,6 @@ func runCMakeInstall(ctx *buildCtx) {
 	runCmd(ctx, "", "cmake", "--install", ctx.cmakeBuild)
 }
 
-// =======================
-// post install
-// =======================
 func normalizeIncludeLF() {
 	dir := filepath.Join("libs", "fltk", "include")
 	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
@@ -331,9 +313,7 @@ func normalizeTextLF(path string) {
 		os.Exit(1)
 	}
 
-	// CRLF -> LF
 	b2 := bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
-	// stray CR -> LF
 	b2 = bytes.ReplaceAll(b2, []byte("\r"), []byte("\n"))
 
 	if bytes.Equal(b, b2) {
@@ -456,13 +436,9 @@ func dedupBySpace(s string) string {
 	return strings.Join(out, " ")
 }
 
-// =======================
-// CGO
-// =======================
 func generateCgo(ctx *buildCtx) {
 	mustMkdirAll(CGOOutDir, 0750)
 
-	// darwin universal name set
 	suffix := ctx.goarch
 	if ctx.goos == "darwin" && ctx.outArch == "universal" {
 		suffix = "universal"
@@ -477,7 +453,6 @@ func generateCgo(ctx *buildCtx) {
 	}
 	defer f.Close()
 
-	// build tag
 	isDarwinUniversal := (ctx.goos == "darwin" && ctx.outArch == "universal")
 	if isDarwinUniversal {
 		fmt.Fprintln(f, "//go:build darwin && (amd64 || arm64)\n")
@@ -486,26 +461,21 @@ func generateCgo(ctx *buildCtx) {
 	}
 	fmt.Fprintf(f, "package %s\n\n", CGOPackage)
 
-	// universal #cgo handle
 	cgoCondOSArch := fmt.Sprintf("%s,%s", ctx.goos, ctx.goarch)
 	if isDarwinUniversal {
 		cgoCondOSArch = "darwin"
 	}
 
-	// 1) get parms from fltk-config
 	cxx := strings.TrimSpace(runFltkConfig(ctx, "--use-gl", "--use-images", "--use-forms", "--cxxflags"))
 	ld := strings.TrimSpace(runFltkConfig(ctx, "--use-gl", "--use-images", "--use-forms", "--ldstaticflags"))
 
-	// 2) rewrite final dir（libs/fltk）
 	cxx = strings.TrimSpace(rewritePathsForCgo(ctx, cxx))
 	ld = strings.TrimSpace(rewritePathsForCgo(ctx, ld))
 
-	// 3) macOS：weak_framework replace -framework
 	if ctx.goos == "darwin" {
 		ld = strings.ReplaceAll(ld, "-weak_framework UniformTypeIdentifiers", "-framework UniformTypeIdentifiers")
 	}
 
-	// 4) largefile
 	if ctx.goos == "windows" || ctx.goos == "linux" {
 		if !strings.Contains(cxx, "-D_LARGEFILE_SOURCE") {
 			cxx += " -D_LARGEFILE_SOURCE"
@@ -518,9 +488,8 @@ func generateCgo(ctx *buildCtx) {
 		}
 	}
 
-	// 5)  fl_config.h
 	finalRoot := "${SRCDIR}/../" + filepath.ToSlash(ctx.finalRoot)
-	incArch := fmt.Sprintf("-I%s/%s/%s", finalRoot, ctx.goos, ctx.outArch) // 最前（命中 FL/fl_config.h）
+	incArch := fmt.Sprintf("-I%s/%s/%s", finalRoot, ctx.goos, ctx.outArch)
 	incBase := fmt.Sprintf("-I%s/include", finalRoot)
 	incImg := fmt.Sprintf("-I%s/include/FL/images", finalRoot)
 
@@ -551,7 +520,7 @@ func generateCgo(ctx *buildCtx) {
 	}
 	cxx = strings.Join(kept, " ")
 
-	// fl_config.h -> incArch -> incBase -> incImg -> cxx(other flags)
+	// incArch 必须排在最前，否则会用到其他平台的 FL/fl_config.h。
 	cppflags := strings.TrimSpace(strings.Join([]string{incArch, incBase, incImg, cxx}, " "))
 
 	if ctx.goos == "windows" {
@@ -562,7 +531,6 @@ func generateCgo(ctx *buildCtx) {
 		}
 	}
 
-	// output #cgo
 	fmt.Fprintf(f, "// #cgo %s CPPFLAGS: %s\n", cgoCondOSArch, cppflags)
 	fmt.Fprintf(f, "// #cgo %s CXXFLAGS: -std=%s\n", cgoCondOSArch, config.FLTKCppStandard)
 	fmt.Fprintf(f, "// #cgo %s LDFLAGS: %s\n", cgoCondOSArch, strings.TrimSpace(ld))
@@ -587,9 +555,6 @@ func removeTokens(s string, bad ...string) string {
 	return strings.Join(out, " ")
 }
 
-// =======================
-// FS helpers
-// =======================
 func mustRemoveAll(path string) {
 	_ = os.RemoveAll(path)
 }
@@ -643,13 +608,11 @@ func copyDir(srcDir, dstDir string) {
 }
 
 func syncArtifactsToFinalRoot(ctx *buildCtx) {
-	// 1) include -> libs/fltk/include
 	srcInclude := filepath.Join(ctx.outputRoot, "include")
 	dstInclude := filepath.Join(ctx.finalRoot, "include")
 	mustRemoveAll(dstInclude)
 	copyDir(srcInclude, dstInclude)
 
-	// 2) lib/<os>/<arch> -> libs/fltk/<os>/<arch>
 	srcLib := filepath.Join(ctx.outputRoot, "lib", ctx.goos, ctx.outArch)
 	dstLib := filepath.Join(ctx.finalRoot, ctx.goos, ctx.outArch)
 	mustRemoveAll(dstLib)
@@ -741,7 +704,6 @@ func runFltkConfig(ctx *buildCtx, args ...string) string {
 func rewritePathsForCgo(ctx *buildCtx, s string) string {
 	root := "${SRCDIR}/../" + filepath.ToSlash(ctx.finalRoot)
 
-	// fix windows path_url
 	ss := strings.ReplaceAll(s, "\\", "/")
 
 	outRel := filepath.ToSlash(filepath.Clean(ctx.outputRoot))
@@ -788,9 +750,6 @@ func cleanCMakeBuildDir(ctx *buildCtx) {
 	_ = os.RemoveAll(ctx.cmakeBuild)
 }
 
-// =======================
-// macOS universal merge
-// =======================
 func mergeDarwinUniversal(ctx *buildCtx) {
 	if ctx.goos != "darwin" || ctx.outArch != "universal" {
 		return
@@ -851,9 +810,6 @@ func mergeDarwinUniversal(ctx *buildCtx) {
 	fmt.Println("macOS universal merge completed")
 }
 
-// =======================
-// main process
-// =======================
 func buildStaticLibs(ctx *buildCtx) {
 	clearBuildCachesDirs(ctx)
 
@@ -867,13 +823,10 @@ func buildStaticLibs(ctx *buildCtx) {
 	cleanStagingInstall(ctx)
 	runCMakeInstall(ctx)
 
-	// fl_config.h from include/FL -to> staging <os>/<arch>/FL
 	moveFlConfigHeader(ctx)
 
-	// ✅ staging -> final: libs/fltk/include + libs/fltk/lib/<os>/<arch>
 	syncArtifactsToFinalRoot(ctx)
 
-	// ✅ check final product
 	mustFileExist(filepath.Join(ctx.finalRoot, ctx.goos, ctx.outArch, "FL", "fl_config.h"))
 	mustFileExist(filepath.Join(ctx.finalRoot, ctx.goos, ctx.outArch, "libfltk.a"))
 
@@ -893,7 +846,6 @@ func main() {
 		ctxUni := newBuildCtx("arm64", "universal")
 		mergeDarwinUniversal(ctxUni)
 
-		// manifest + cgo
 		normalizeIncludeLF()
 		writeManifestForTarget(ctxUni, "darwin", "universal")
 		generateCgo(ctxUni)
@@ -902,7 +854,6 @@ func main() {
 		return
 	}
 
-	// other arch
 	ctx := newBuildCtx(runtime.GOARCH, runtime.GOARCH)
 	buildStaticLibs(ctx)
 	generateCgo(ctx)

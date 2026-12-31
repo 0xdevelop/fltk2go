@@ -124,10 +124,10 @@ func (t ButtonType) String() string {
 }
 
 const (
-	SystemButton   ButtonType = iota // 普通按钮
-	CheckboxButton                   // 复选框按钮
-	RadioButton                      // 单选按钮
-	ToggleButton                     // 切换按钮
+	SystemButton ButtonType = iota
+	CheckboxButton
+	RadioButton
+	ToggleButton
 )
 
 // NewUIButtonWithType 创建指定类型的按钮

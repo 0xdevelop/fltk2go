@@ -109,7 +109,6 @@ func TestHostFunctionsAreCallableFromJS(t *testing.T) {
 	}
 }
 
-// 宿主回调里的 panic 必须在边界被拦住，不能穿过 QuickJS 的 C 栈帧。
 func TestHostPanicDoesNotCrossCStack(t *testing.T) {
 	_, ctx := newTestContext(t)
 
@@ -128,7 +127,6 @@ func TestHostPanicDoesNotCrossCStack(t *testing.T) {
 	}
 }
 
-// await 依赖宿主清空微任务队列，不清空就永远停在那里。
 func TestPendingJobsDrivePromises(t *testing.T) {
 	rt, ctx := newTestContext(t)
 

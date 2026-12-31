@@ -1,8 +1,5 @@
-// Package libs_manifest 定义 libs_build 构建的原生库产物清单结构，
-// 清单文件位于 libs/<库名>/<goos>/<arch>/ 下。
-//
-// FLTK 的清单由既有的 fltk_build 维护，结构保持不变；本包只服务 FLTK 之外的库，
-// 字段是既有清单的超集，老读取方遇到新字段直接忽略。
+// Package libs_manifest 定义 libs_build 产物清单的结构，清单位于
+// libs/<库名>/<goos>/<arch>/ 下。FLTK 的清单由 fltk_build 维护。
 package libs_manifest
 
 import "encoding/json"
@@ -41,8 +38,7 @@ type Manifest struct {
 	Artifacts     Artifacts `json:"artifacts"`
 }
 
-// MustMarshal 按仓库既有清单的缩进格式序列化，序列化失败直接 panic：
-// 结构体字段全部可序列化，出错说明结构被改坏了，不该继续写文件。
+// MustMarshal 把清单序列化成带缩进的 JSON，失败时 panic。
 func MustMarshal(m *Manifest) []byte {
 	b, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {

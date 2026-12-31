@@ -26,8 +26,7 @@ func read(t *testing.T) string {
 func TestRoundTrip(t *testing.T) { guitest.Run(t, testRoundTrip) }
 
 func testRoundTrip(t *testing.T) {
-	// The clipboard belongs to whoever runs the test. Put text back, and leave
-	// other contents alone.
+	// Keep what the person running the test has in the clipboard.
 	if !HasText() {
 		t.Skip("the clipboard holds no text that could be restored")
 	}

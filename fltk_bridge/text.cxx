@@ -10,7 +10,6 @@
 #include "_cgo_export.h"
 
 
-// --- Text Display ---
 
 class GText_Display : public EventHandler<Fl_Text_Display> {
 public:
@@ -143,7 +142,6 @@ void go_fltk_TextDisplay_set_linenumber_align(Fl_Text_Display *d, int val) {
   d->linenumber_align(val);
 }
 
-// --- Text Editor ---
 
 class GText_Editor : public EventHandler<Fl_Text_Editor> {
 public:
@@ -187,7 +185,6 @@ int go_fltk_TextEditor_redo(Fl_Text_Editor *e) {
   return Fl_Text_Editor::kf_redo(0, e);
 }
 
-// --- Text Buffer ---
 
 void modify_callback_handler(int pos, int nInserted, int nDeleted, int nRestyled, const char *deletedText, void *cbArg) {
   uintptr_t id = (uintptr_t)cbArg;

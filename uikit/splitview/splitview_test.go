@@ -79,8 +79,6 @@ func testSplitViewResizesPaneContentExactlyOnce(t *testing.T) {
 	sv.SetRightView(right)
 	leftCount, rightCount = 0, 0
 
-	// Moving and resizing the outer group exercises FLTK's automatic child
-	// translation path as well as SplitView's explicit final layout.
 	sv.raw.Resize(25, 35, 1000, 520)
 	if leftCount != 1 || rightCount != 1 {
 		t.Fatalf("outer resize counts = left:%d right:%d, want exactly 1 each", leftCount, rightCount)

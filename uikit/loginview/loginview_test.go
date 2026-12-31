@@ -59,15 +59,10 @@ func TestLoginView_Callbacks(t *testing.T) {
 	lv.SetUsername("user")
 	lv.SetPassword("pass")
 
-	// Trigger callback indirectly if possible, but in unit tests without FLTK event loop
-	// it's not straightforward to simulate a button click reliably. We just test
-	// that setting the callback does not panic and works.
 	if lv.View() == nil {
 		t.Fatal("View should not be nil")
 	}
 
-	// We can't directly trigger the loginButton's callback without access to it
-	// So we'll just acknowledge the setting doesn't crash
 	_ = called
 	_ = gotUsername
 	_ = gotPassword

@@ -11,10 +11,8 @@ import (
 	"github.com/0xdevelop/fltk2go/uikit/view"
 )
 
-// BuildView demonstrates native scrollback navigation without owning a PTY.
-// Shift+PageUp/PageDown moves by a viewport and Shift+Home/End jumps between
-// the oldest history and live output. Applications can use the same public
-// methods from buttons or command palettes.
+// BuildView demonstrates scrollback: Shift+PageUp and Shift+PageDown move by a
+// viewport, Shift+Home and Shift+End jump to the oldest history and live output.
 func BuildView(parent *view.UIView) *uikit.UITerminalView {
 	title := label.NewUILabel(&foundation.Rect{X: 24, Y: 18, Width: 852, Height: 30}, "Terminal Scrollback")
 	title.SetFontSize(22)

@@ -38,8 +38,6 @@ JSValue qjs_value_take(JSContext *ctx, qjs_owned_value *value) {
     return result;
 }
 
-/* ---- 句柄类 ---- */
-
 /* 句柄号存在对象的不透明槽里。槽存的是整数，不是指针，
    Go 侧的对象生命周期与 JS 侧解耦，不会出现悬空指针。 */
 static JSValue qjs_method_trampoline(JSContext *ctx, JSValueConst this_val,
@@ -140,8 +138,6 @@ qjs_owned_value *qjs_handle_new(JSContext *ctx, uint32_t class_id, int32_t handl
     return qjs_own(object);
 }
 
-/* ---- 全局函数 ---- */
-
 static JSValue qjs_call_trampoline(JSContext *ctx, JSValueConst this_val,
                                    int argc, JSValueConst *argv,
                                    int magic, JSValueConst *func_data) {
@@ -182,8 +178,6 @@ int qjs_function_define(JSContext *ctx, const char *name, int32_t function_id, i
 
     return rc < 0 ? -1 : 0;
 }
-
-/* ---- 实参读取 ---- */
 
 int qjs_arg_number(JSContext *ctx, JSValueConst *argv, int index, double *out) {
     if (!JS_IsNumber(argv[index])) {
@@ -236,8 +230,6 @@ qjs_owned_value *qjs_arg_array(JSContext *ctx, JSValueConst *argv, int index) {
     }
     return qjs_own(JS_DupValue(ctx, argv[index]));
 }
-
-/* ---- 对象属性 ---- */
 
 int qjs_object_has(JSContext *ctx, qjs_owned_value *object, const char *key) {
     JSValue value = JS_GetPropertyStr(ctx, object->value, key);
@@ -333,8 +325,6 @@ char *qjs_object_string_array_item(JSContext *ctx, qjs_owned_value *object, cons
     return copy;
 }
 
-/* ---- 数组 ---- */
-
 int qjs_array_length(JSContext *ctx, qjs_owned_value *array) {
     JSValue length = JS_GetPropertyStr(ctx, array->value, "length");
     uint32_t count = 0;
@@ -353,8 +343,6 @@ int32_t qjs_array_handle_id(JSContext *ctx, qjs_owned_value *array, int index, u
     }
     return (int32_t)(intptr_t)opaque;
 }
-
-/* ---- 回调 ---- */
 
 static char *qjs_invoke(JSContext *ctx, qjs_owned_value *function, int argc, JSValue *argv) {
     JSValue result = JS_Call(ctx, function->value, JS_UNDEFINED, argc, (JSValueConst *)argv);

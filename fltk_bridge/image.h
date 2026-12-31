@@ -16,13 +16,10 @@ extern "C" {
     typedef struct Fl_RGB_Image Fl_RGB_Image;
 
     extern void go_fltk_image_draw(Fl_Image *, int X, int Y, int W, int H);                                        
-    extern void go_fltk_image_draw_ext(Fl_Image *, int X, int Y, int W, int H, int cx, int cy);                    
     extern int go_fltk_image_w(Fl_Image *);                                                                    
     extern int go_fltk_image_h(Fl_Image *);                                                                   
     extern void go_fltk_image_delete(Fl_Image *);                                                                  
     extern int go_fltk_image_count(Fl_Image *self);                                                                
-    extern const char *const *go_fltk_image_data(Fl_Image *self);                                                  
-    extern Fl_Image *go_fltk_image_copy(Fl_Image *self);                                                              
     extern void go_fltk_image_scale(Fl_Image *self, int width, int height, int proportional, int can_expand);      
     extern int go_fltk_image_fail(Fl_Image *self);                                                                 
     extern int go_fltk_image_data_w(const Fl_Image *self);                                                         

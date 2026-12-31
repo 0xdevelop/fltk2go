@@ -25,12 +25,10 @@ func NewUIAlert(title, message string) *UIAlert {
 		win: win,
 	}
 
-	// 默认的消息内容
 	msgLabel := label.NewUILabel(&foundation.Rect{X: 20, Y: 20, Width: 260, Height: 60}, message)
 	msgLabel.Raw().SetAlign(fltk_bridge.ALIGN_CENTER | fltk_bridge.ALIGN_INSIDE | fltk_bridge.ALIGN_WRAP)
 	win.RootView().AddSubview(msgLabel)
 
-	// 确认按钮
 	confirmBtn := button.NewUIButton(&foundation.Rect{X: 160, Y: 100, Width: 80, Height: 30}, "OK")
 	confirmBtn.OnTouchUpInside(func() {
 		if alert.onConfirm != nil {
@@ -40,7 +38,6 @@ func NewUIAlert(title, message string) *UIAlert {
 	})
 	win.RootView().AddSubview(confirmBtn)
 
-	// 取消按钮
 	cancelBtn := button.NewUIButton(&foundation.Rect{X: 60, Y: 100, Width: 80, Height: 30}, "Cancel")
 	cancelBtn.OnTouchUpInside(func() {
 		if alert.onCancel != nil {

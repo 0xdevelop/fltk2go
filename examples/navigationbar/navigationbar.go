@@ -9,10 +9,8 @@ import (
 )
 
 func BuildView(parent *view.UIView) view.Viewable {
-	// Create a navigation bar spanning the full width
 	navBar := navigationbar.NewUINavigationBar(&foundation.Rect{X: 0, Y: 0, Width: 800, Height: 44})
 
-	// Create navigation items
 	item1 := navigationbar.NewUINavigationItem("Dashboard")
 
 	backBtn := navigationbar.NewUIBarButtonItem("Back", func() {
@@ -23,7 +21,6 @@ func BuildView(parent *view.UIView) view.Viewable {
 	addBtn := navigationbar.NewUIBarButtonItem("Settings", func() {
 		fmt.Println("Settings clicked")
 
-		// Push a new item when Settings is clicked to simulate navigation
 		newItem := navigationbar.NewUINavigationItem("System Preferences")
 
 		backBtn2 := navigationbar.NewUIBarButtonItem("Done", func() {
@@ -45,7 +42,7 @@ func BuildView(parent *view.UIView) view.Viewable {
 
 	contentBtn := button.NewUIButton(&foundation.Rect{X: 300, Y: 250, Width: 200, Height: 44}, "Change Background")
 	contentBtn.OnTouchUpInside(func() {
-		navBar.SetBackgroundColor(0xFFE0B200) // Light orange
+		navBar.SetBackgroundColor(0xFFE0B200)
 	})
 
 	parent.AddSubview(navBar)

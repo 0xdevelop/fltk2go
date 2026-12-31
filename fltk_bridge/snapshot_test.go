@@ -18,7 +18,6 @@ func testCapture(t *testing.T) {
 	win.End()
 	defer win.Destroy()
 
-	// The window is never shown.
 	img, err := CaptureWidget(red)
 	if err != nil {
 		t.Fatal(err)
