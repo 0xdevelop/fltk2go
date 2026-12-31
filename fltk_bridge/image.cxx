@@ -13,9 +13,6 @@
 void go_fltk_image_draw(Fl_Image *i, int X, int Y, int W, int H) {
     return i->draw(X, Y, W, H);
 }                                     
-void go_fltk_image_draw_ext(Fl_Image *i, int X, int Y, int W, int H, int cx, int cy) {
-    return i->draw(X, Y, W, H, cx, cy);
-}                 
 int go_fltk_image_w(Fl_Image *i) {
     return i->w();
 }                                                                 
@@ -28,12 +25,6 @@ void go_fltk_image_delete(Fl_Image *i) {
 int go_fltk_image_count(Fl_Image *i) {
     return i->count();
 }                                                             
-const char *const *go_fltk_image_data(Fl_Image *i) {
-    return i->data();
-}                                               
-Fl_Image *go_fltk_image_copy(Fl_Image *i) {
-    return i->copy();
-}                                                           
 void go_fltk_image_scale(Fl_Image *i, int width, int height, int proportional, int can_expand) {
     return i->scale(width, height, proportional, can_expand);
 }   

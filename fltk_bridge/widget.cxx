@@ -74,7 +74,6 @@ int go_fltk_Widget_set_draw_handler(Fl_Widget* w, uintptr_t id) {
   wh->set_draw_handler(id);
   return 1;
 }
-void go_fltk_Widget_draw(Fl_Widget *w) { w->draw(); }
 void go_fltk_Widget_basedraw(Fl_Widget *w) {
   WidgetWithDrawHandler* wh = dynamic_cast<WidgetWithDrawHandler*>(w);
   if (wh == nullptr) {

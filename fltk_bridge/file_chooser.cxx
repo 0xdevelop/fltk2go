@@ -93,9 +93,6 @@ const char* go_fltk_NativeFileChooser_directory(const Fl_Native_File_Chooser* fi
 void go_fltk_NativeFileChooser_set_directory(Fl_Native_File_Chooser* fileChooser, const char* directory) {
   fileChooser->directory(directory);
 }
-const char* go_fltk_NativeFileChooser_filename(const Fl_Native_File_Chooser* fileChooser) {
-  return fileChooser->filename();
-}
 const char* go_fltk_NativeFileChooser_nth_filename(const Fl_Native_File_Chooser* fileChooser, int n) {
   return fileChooser->filename(n);
 }
