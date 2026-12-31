@@ -836,6 +836,8 @@ func buildStaticLibs(ctx *buildCtx) {
 
 func main() {
 	mustCheckEnv()
+	// macOS 的归档不记录时间，源码没变时产物逐字节相同
+	os.Setenv("ZERO_AR_DATE", "1")
 	mustCheckTool("git")
 	mustCheckTool("cmake")
 
