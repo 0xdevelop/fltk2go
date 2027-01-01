@@ -17,14 +17,23 @@ concurrency:
 
 jobs:
   test:
-    if: "!startsWith(github.event.head_commit.message, 'Release:--: v') && !startsWith(github.event.head_commit.message, 'Prepare release v')"
     name: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-15]
-    runs-on: ${{ matrix.os }}
+        include:
+          - os: ubuntu-24.04
+          - os: windows-latest
+          - os: macos-15
+            selfHosted: [self-hosted, macOS, ARM64]
+    # 单数次用官方 runner，双数次换自建 runner，由 requeue.yml 触发重跑。PR 不使用自建 runner
+    runs-on: >-
+      ${{ matrix.selfHosted && github.event_name != 'pull_request' &&
+      contains(fromJSON('["2","4","6","8"]'), github.run_attempt) && matrix.selfHosted || matrix.os }}
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,5 +42,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: "**/go.sum"
-      - shell: bash
-        run: bash .github/scripts/fltk.sh test
+      - if: matrix.os == 'ubuntu-24.04'
+        run: |
+          python3 .github/scripts/test_release.py
+          python3 .github/scripts/test_requeue.py
+      - run: bash .github/scripts/fltk.sh test

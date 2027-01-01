@@ -1,20 +1,10 @@
+# 没排到 runner 时单独重跑失败的任务，说明见 README
 name: Requeue
-
-run-name: >-
-  ${{ github.event.workflow_run.name }} #${{ github.event.workflow_run.run_number }} · 第 ${{ github.event.workflow_run.run_attempt }} 次 · ${{ github.event.workflow_run.conclusion }} ·
-  ${{ (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out') &&
-  (((github.event.workflow_run.name == 'Test' && github.event.workflow_run.run_attempt >= 4) ||
-  (github.event.workflow_run.name != 'Test' && github.event.workflow_run.run_attempt >= 40)) && '已达重排上限' || '检查是否重排') ||
-  github.event.workflow_run.conclusion == 'cancelled' && '已取消，无需重排' ||
-  github.event.workflow_run.conclusion == 'skipped' &&
-  (github.event.workflow_run.name == 'Test' && github.event.workflow_run.event == 'push' &&
-  (startsWith(github.event.workflow_run.display_title, 'Prepare release v') ||
-  startsWith(github.event.workflow_run.display_title, 'Release:--: v')) && '升版提交由发布流程测试，无需重排' || '已跳过，无需重排') ||
-  '无需重排' }}
+run-name: "${{ github.event.workflow_run.name }} #${{ github.event.workflow_run.run_number }} · 第 ${{ github.event.workflow_run.run_attempt }} 次 · ${{ github.event.workflow_run.conclusion }}"
 
 on:
   workflow_run:
-    workflows: [Release_Build, Test]
+    workflows: [Test, Release_Build]
     types: [completed]
 
 permissions:
@@ -24,24 +14,19 @@ permissions:
 
 jobs:
   requeue:
-    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out'
+    if: >-
+      !github.event.repository.fork &&
+      (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out')
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 120
+    concurrency:
+      group: requeue-${{ github.event.workflow_run.id }}
     steps:
       - uses: actions/checkout@v7
-      - name: Requeue jobs that never got a runner
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/requeue.sh
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
-          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          STARTED_AT: ${{ github.event.workflow_run.run_started_at }}
-          ENDED_AT: ${{ github.event.workflow_run.updated_at }}
-        run: |
-          RUN_SECONDS=$(( $(date -d "$ENDED_AT" +%s) - $(date -d "$STARTED_AT" +%s) ))
-          export RUN_SECONDS
-          ./.github/scripts/requeue.sh

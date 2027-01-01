@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/0xdevelop/fltk2go/config"
 )
@@ -24,7 +23,6 @@ type fltk2goManifest struct {
 	} `json:"target"`
 	Build struct {
 		Toolchain string `json:"toolchain"`
-		Date      string `json:"date"`
 		GitRev    string `json:"git_rev"`
 	} `json:"build"`
 	Artifacts struct {
@@ -99,7 +97,6 @@ func writeManifestForTarget(ctx *buildCtx, outGOOS, outArch string) {
 	m.Target.OutArch = outArch
 
 	m.Build.Toolchain = inferToolchain(outGOOS)
-	m.Build.Date = time.Now().UTC().Format(time.RFC3339)
 	m.Build.GitRev = getFltkGitRev(ctx)
 
 	m.Artifacts.Libs = libs
